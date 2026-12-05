@@ -2,7 +2,7 @@
 
 **A local-first personal assistant for international students navigating CPT, OPT, J-1 Academic Training, changing immigration policies, and deadlines that cannot be missed.**
 
-Built around a simple question: **“What changed, does it affect me, and what do I need to do next?”** Starting with **UC Berkeley**, with a roadmap to support students across the **University of California**.
+Built around a simple question: **“What changed, does it affect me, and what do I need to do next?”** Explain the answer in **simple, friendly English, Chinese (中文), or Vietnamese (Tiếng Việt)**—not another wall of legal language. Starting with **UC Berkeley**, with a roadmap to support students across the **University of California**.
 
 > **Status: planning and foundation selection.** The upstream monitoring foundation has been cloned separately. The student dashboard, deadline engine, source integrations, and assistant described below are **proposed**, not implemented or validated. This repository currently documents the design; it is not a working immigration-advice product.
 
@@ -15,7 +15,7 @@ Built around a simple question: **“What changed, does it affect me, and what d
 - [Trust and safety requirements](#trust-and-safety-requirements)
 - [What one update should do](#what-one-update-should-do)
 - [A look inside](#a-look-inside)
-- [Meet the components](#meet-the-components)
+- [Meet the agents](#meet-the-agents)
 - [Why now](#why-now)
 - [Try the monitoring foundation](#try-the-monitoring-foundation)
 - [How it should work](#how-it-should-work)
@@ -33,6 +33,7 @@ An internship offer is exciting until it becomes a maze of **CPT authorization, 
 
 The hardest part is not finding another article. It is knowing **which information is current, which rules apply to your status, and which deadline is yours**.
 
+- **Language barriers:** Even when students find the correct page, dense legal English can make it hard to understand what to do. **Translation alone is not enough; students need a simple, friendly explanation.**
 - **Fragmented guidance:** USCIS, DHS, the Department of State, and campus offices publish different kinds of information in different places.
 - **High-stakes deadlines:** Missing an applicable filing or reporting requirement can affect employment authorization or immigration status.
 - **Policy uncertainty:** A headline about a proposed change is not the same as a rule already in effect. An updated webpage is not automatically a change in law.
@@ -47,7 +48,7 @@ The hardest part is not finding another article. It is knowing **which informati
 InternationalLegalTracker proposes a **source-backed policy inbox and a personal deadline timeline**, with a local assistant to explain the evidence.
 
 1. **Monitor official sources.** Watch a curated set of government and university pages, preserve snapshots, and record meaningful differences.
-2. **Explain what changed.** Produce a plain-language summary with source links, supporting excerpts, timestamps, and a clearly labeled publication type.
+2. **Explain it in your language.** A **Policy Reader agent** identifies what changed and its possible relevance. A **Student Language Guide agent** turns the checked result into short, friendly **English, Chinese, or Vietnamese**, keeping source links, dates, conditions, and uncertainty intact.
 3. **Calculate from reviewed rules.** Use deterministic code, versioned rules, and confirmed profile inputs to produce candidate deadlines. **The language model does not invent filing dates.**
 4. **Ask for confirmation.** Keep uncertain applicability, conflicting guidance, and proposed rule changes in a review queue. The student confirms their information and consults the appropriate adviser when needed.
 5. **Keep the next action visible.** Show upcoming tasks, configurable reminders, and source freshness without silently rewriting an existing deadline.
@@ -56,29 +57,48 @@ InternationalLegalTracker proposes a **source-backed policy inbox and a personal
 
 ## Proposed architecture
 
-**One linear flow, three stages.** Proposed design, not yet implemented.
+**Three stages. One job per agent. One clear handoff at a time.** Proposed design, not yet implemented.
 
 ```mermaid
 flowchart LR
-    INPUT["INPUT<br/>Official updates + student profile"] --> AGENT["AI AGENT WORK<br/>Compare · explain · suggest"]
-    AGENT --> OUTPUT["OUTPUT<br/>Cited updates + personal tasks"]
+    INPUT["INPUT<br/>Official updates + student context"] --> AGENTS["SPECIALIST AGENTS<br/>Read → check → plan → explain"]
+    AGENTS --> OUTPUT["OUTPUT<br/>Friendly updates + tasks<br/>English · 中文 · Tiếng Việt"]
 ```
 
-- **Input:** government/Berkeley source changes, confirmed F-1 or J-1 context, and reviewed deadline rules.
-- **Work:** the monitor captures evidence; AI explains its relevance; the backend validates references and independently calculates dates from approved rules.
-- **Output:** **what changed, what may affect you, and what to do next**—with citations, supported deadlines or review notices, and reminders after confirmation.
+- **Input:** government/Berkeley updates, confirmed F-1 or J-1 facts, reviewed deadline rules, and your **preferred language**.
+- **Agent work:** each task has a separate owner—**Source Watcher → Policy Reader → Evidence Checker → Deadline Planner → Student Language Guide → Output Checker**. A **Reminder agent** delivers alerts only after student confirmation.
+- **Output:** **what changed → what it may mean for you → what to do next**, explained in simple, friendly **English, Chinese, or Vietnamese**, with original sources and confirmed reminders.
 
-**AI explains. Rules calculate. You confirm.** AI cannot activate rules or invent filing dates; F-1 and J-1 workflows stay separate.
+**AI reads and explains. Code checks and calculates. You confirm.** “Agent” means a focused worker with its own input and output—not necessarily a separate AI model or server. Only the Policy Reader and Student Language Guide require a language model.
 
 <details>
-<summary>Expand implementation details, technology, and safeguards</summary>
+<summary>Expand: each agent's input, job, output, and safeguards</summary>
 
-### Processing inside the three stages
+### Agent-by-agent handoffs
 
-1. **Collect:** Changedetection.io saves snapshots and diffs; FastAPI deduplicates changes and preserves source URLs, excerpts, and check timestamps.
-2. **Explain:** an optional local Ollama model receives evidence and minimal student context, then drafts a cited summary, possible relevance, and next steps.
-3. **Validate and calculate:** the backend checks references and required fields. The deadline engine uses **original confirmed profile facts + active reviewed rules**, never model-generated dates. Unresolved requirements produce a review notice, not a new deadline.
-4. **Present and confirm:** React shows the update, task, calculation provenance, and source freshness. Student confirmation activates reminders; calendar export is an explicit choice. No automatic filings or work authorization.
+| Agent | Runs with | Input | One clear job | Output |
+|---|---|---|---|---|
+| **1. Source Watcher** | Code: Changedetection.io + ingestion worker | Curated source URLs and previous snapshots | “Tell us which official pages changed.” | Deduplicated evidence package: snapshots, diff, source links, and fetch health |
+| **2. Policy Reader** | AI | Original evidence and minimal student context | “Explain what changed, who it might affect, and what is unclear.” | Draft findings with citations, possible relevance, and questions for review |
+| **3. Evidence Checker** | Code | Draft findings and original evidence | “Check the references and flag incomplete or uncertain claims.” | Findings with explicit check/review status; no legal-correctness guarantee |
+| **4. Deadline Planner** | Deterministic code | Original confirmed profile facts and active reviewed rules—not AI-generated dates | “Calculate supported dates and identify missing information.” | Candidate tasks with rule/source provenance, or a needs-review result |
+| **5. Student Language Guide** | AI | Checked findings, candidate tasks, evidence, and chosen language | “Explain this like a helpful student adviser: short sentences, clear terms, friendly tone.” | Simple English, Chinese, or Vietnamese explanation and checklist |
+| **6. Output Checker** | Code | Localized draft and canonical dates, links, and review status | “Make sure the draft did not alter protected fields.” | Publishable card or a blocked draft labeled for review |
+| **7. Reminder** | Code: scheduled worker | Student-confirmed tasks and reminder preferences | “Remind the student when an agreed task is approaching.” | Local alert or explicitly requested calendar export, with delivery status |
+
+The **FastAPI orchestrator** runs these workers in order, stores their results locally, and hands each output to the next worker. Each worker owns one task; there is no need for seven servers or seven models. Original evidence, profile facts, and reviewed rules remain separate from generated text throughout. Publishing to the dashboard happens after the Output Checker; the Reminder agent waits for student confirmation.
+
+**Translation is more than swapping words.** The Student Language Guide explains CPT, OPT, STEM OPT, and Academic Training in everyday language while retaining the original terms. It must not turn “may” into “must,” a proposal into an active rule, or uncertainty into a promise. Canonical dates, links, identifiers, and review labels stay in structured fields; the Output Checker rejects altered fields. Those checks **cannot prove semantic or legal accuracy**: representative translations need bilingual human review, and every language retains access to the original English source. Label localized explanations as AI-generated, not official translations.
+
+### Example of student-friendly wording
+
+Illustrative wording only, **not an actual policy update or legal instruction**:
+
+| Language | Message |
+|---|---|
+| **English** | “This page has changed. Before changing your plan, check the update with your school's international student adviser.” |
+| **中文** | “这个页面有更新。调整计划前，请先向学校的国际学生顾问确认。” |
+| **Tiếng Việt** | “Trang này đã được cập nhật. Trước khi đổi kế hoạch, hãy xác nhận với cố vấn sinh viên quốc tế của trường.” |
 
 ### Proposed technology
 
@@ -86,14 +106,14 @@ flowchart LR
 |---|---|
 | Monitor public sources and preserve evidence | Changedetection.io REST API |
 | Ingest, validate, calculate dates, and schedule reminders | Python + FastAPI + reviewed deterministic rules |
-| Explain evidence locally | Optional Ollama |
+| Read policy changes, then simplify and translate checked results | Two agent roles using an optional local Ollama model |
 | Store profile, evidence references, tasks, and confirmations | SQLite, alongside the monitor's own datastore |
 | Show updates and timeline | React + TypeScript |
 | Deliver agreed reminders | Local scheduler + optional calendar export |
 
 **Safety boundaries:** citation checks do not prove legal correctness. Possible policy changes require human rule review; existing confirmed tasks are never silently overwritten. J-1 uses Academic Training rules and the actual sponsor's procedures, not F-1 OPT rules.
 
-**Availability:** if AI fails or is disabled, monitoring, approved-rule calculations, and existing reminders continue with a “summary unavailable” label. Internet is required to fetch sources; a sleeping laptop cannot monitor continuously. Show stale checks and catch up on resume.
+**Availability:** if either AI role fails or is disabled, monitoring, approved-rule calculations, and existing reminders continue. Label a missing summary or translation as unavailable and retain the original evidence; do not silently substitute another language. Internet is required to fetch sources; a sleeping laptop cannot monitor continuously. Show stale checks and catch up on resume.
 
 **Privacy:** keep profile data local and upstream monitor changes minimal. Calendar exports or external notifications can move information outside the app and require explicit user choice.
 
@@ -125,6 +145,7 @@ These are **design requirements to implement and test**, not guarantees the curr
 | **AI cannot hide the evidence** | Keep detected changes available even if a model labels them irrelevant or fails to summarize them |
 | **Uncertainty stays visible** | Conflicting sources, unclear applicability, litigation-related changes, and stale checks enter a needs-review state |
 | **F-1 and J-1 stay separate** | Scope each rule to the relevant student category, campus, sponsor, and conditions |
+| **Simpler language must not change the meaning** | Preserve dates, conditions, uncertainty, and original citations across English, Chinese, and Vietnamese; label explanations as AI-generated, not official translations, and require bilingual review of test examples |
 | **Minimal personal data** | Start with a local profile and dates; do not require passports, SEVIS numbers, or document uploads |
 | **Downloaded content is untrusted** | Treat source text as data, not instructions; restrict model tools and validate configured public-source URLs |
 | **No automatic legal actions** | No government submissions, campus portal logins, or claims of work authorization |
@@ -139,7 +160,7 @@ The following is a **proposed demo scenario**, not a report of an actual policy 
 2. The monitor saves the new snapshot and its difference from the previous version.
 3. The companion service creates one evidence-linked update, rather than duplicating the same event on every poll.
 4. The student sees **what changed**, the original text, when it was checked, and whether the document is a proposal, an effective rule, guidance, or a university procedure.
-5. The assistant explains possible relevance to the selected student workflow, explicitly marking uncertainty.
+5. The Policy Reader drafts possible relevance to the selected student workflow. After backend checks, the Student Language Guide explains it in the student's selected **English, Chinese, or Vietnamese**, keeping uncertainty and links to the original evidence.
 6. If a deadline rule may be affected, the app opens a review item. **It does not automatically turn model-extracted text into a new rule.**
 7. After the rule is reviewed and required profile inputs are confirmed, the app shows any proposed task changes and asks the student to confirm them.
 
@@ -153,20 +174,15 @@ Three proposed screens keep the experience focused:
 - **Policy updates:** source-linked changes with publication type, relevant dates, before/after evidence, and review status.
 - **My timeline:** confirmed personal dates, candidate filing windows, school/sponsor tasks, completed actions, and calendar export.
 
-A policy card should answer **what changed and why it might matter**. A deadline card should answer **which date, calculated from what, and what action is required**. Screenshots will be added after a working interface exists.
+A policy card should answer **what changed and why it might matter**. A deadline card should answer **which date, calculated from what, and what action is required**. Plan a language selector for **English / 中文 / Tiếng Việt**, with simple labels, friendly messages, and access to original English sources. Changing language must not change the student's deadlines or confirmation state. Screenshots will be added after a working interface exists.
 
-## Meet the components
+## Meet the agents
 
-These are bounded responsibilities, **not a requirement to build a complex multi-agent system**.
+**Two AI agents:** the **Policy Reader** understands the update; the **Student Language Guide** explains the checked result in friendly English, Chinese, or Vietnamese.
 
-| Component | May do | Must not do |
-|---|---|---|
-| Source monitor | Fetch allowlisted public pages and preserve history | Treat a fetch failure as proof that nothing changed |
-| Evidence ingestor | Deduplicate updates and attach source metadata | Present an unverified classification as settled legal applicability |
-| Local explanation assistant | Summarize retrieved evidence and draft questions for an adviser | Invent citations, grant authorization, or activate deadline rules |
-| Deadline engine | Calculate from reviewed rules and confirmed profile facts | Guess missing dates or apply an F-1 rule to a J-1 student |
-| Student dashboard | Request confirmation and show tasks, evidence, and health | Hide uncertainty or overwrite a confirmed timeline silently |
-| Student and qualified advisers | Confirm facts and resolve case-specific questions | Be replaced by an automated legal conclusion |
+**Five code-based agents:** the **Source Watcher** collects evidence, **Evidence Checker** checks references, **Deadline Planner** calculates dates, **Output Checker** checks protected fields, and **Reminder** delivers agreed alerts. Their exact inputs and outputs are in the expandable architecture table above.
+
+**One human boundary:** students confirm facts and actions; DSOs, J-1 sponsors, and qualified counsel resolve individual legal questions. No agent grants work authorization, silently changes a confirmed deadline, or approves a new legal rule.
 
 ## Why now
 
@@ -204,11 +220,11 @@ The source checkout is pinned to upstream release `0.71.1`; that does not make a
 
 ### One pipeline, separate responsibilities
 
-**Input → prepare evidence → AI explanation → backend validation → rule-based calculation → student-facing output → confirmed reminders.**
+**Input → Source Watcher → Policy Reader → Evidence Checker → Deadline Planner → Student Language Guide → Output Checker → dashboard → student confirms → Reminder.**
 
 A new source snapshot or a confirmed profile change can initiate processing. A routine reminder uses an already-confirmed task and does not need a new AI call or source change. SQLite stores the processing record, evidence references, rule versions, tasks, and confirmations across these steps; it is shared local storage, not a separate agent.
 
-The **policy card** comes from preserved evidence and a clearly labeled explanation. The **deadline card** comes only from original profile facts and reviewed rules. They appear together in the output, but **an AI explanation is never the source of a filing date**.
+The **policy card** comes from preserved evidence and a clearly labeled explanation. The **deadline card** comes only from original profile facts and reviewed rules. The Student Language Guide changes how the result is explained, **not its dates, conditions, source links, or review status**. Both cards use the student's selected language, but **an AI explanation or translation is never the source of a filing date**.
 
 A possible rule change is an unresolved review item, not an automatic loop that rewrites the rules. Human approval of a new rule version starts a subsequent calculation; confirmed task changes still require student confirmation.
 
@@ -246,7 +262,8 @@ The following settings are **planned concepts**, not environment variables or co
 | Watch list | Curated official public URLs, tagged by authority and topic |
 | Check interval | Configurable and conservative, subject to source access policies |
 | Timezone | Student preference plus each rule's applicable date/time semantics |
-| AI | Optional local endpoint; monitoring and deadline logic must work without it |
+| Language | Student-selected English / 中文 / Tiếng Việt for interface labels, explanations, checklists, and reminders; never inferred from nationality |
+| AI | Policy Reader and Student Language Guide are separate roles that can share one optional local endpoint; code-based agents must work without AI |
 | Reminders | Configurable lead times, local delivery first, explicit calendar export |
 | Network access | Localhost application access; outbound requests only for configured monitoring and explicitly enabled integrations |
 
@@ -261,7 +278,11 @@ The following settings are **planned concepts**, not environment variables or co
 - [ ] F-1 rules never run for a J-1 profile; a non-Berkeley sponsor does not inherit Berkeley sponsor procedures.
 - [ ] A rule update preserves previous calculations and cannot silently replace a confirmed task.
 - [ ] Unsupported questions, conflicting evidence, and stale sources remain visibly unresolved.
-- [ ] Model failure or disabled AI does not stop monitoring or deterministic deadline calculations.
+- [ ] Each agent has a defined input/output contract; an invalid result is retained with failure status and never treated as a successful handoff.
+- [ ] Failure of either AI agent does not stop monitoring, deterministic deadline calculations, or existing reminders; unavailable explanations/translations are clearly labeled.
+- [ ] English, Chinese, and Vietnamese views preserve the same canonical dates, citations, conditions, and review status; switching language changes no tasks or confirmations.
+- [ ] Bilingual reviewers check representative translations for negation, “may” versus “must,” proposed versus effective changes, and a simple, friendly tone; automated field checks alone are not proof of meaning.
+- [ ] The Student Language Guide receives checked findings and rule-calculated date fields, never authority to create requirements or edit active rules.
 - [ ] Untrusted source text cannot change rules, trigger filings, or invoke privileged tools.
 - [ ] Restarting after sleep shows missed-check warnings and resumes work without claiming continuous coverage.
 - [ ] The dashboard's main flow is browser-tested with synthetic F-1 and J-1 profiles before any real personal data is used.
@@ -301,7 +322,9 @@ This is a prototype target, **not a production-readiness promise**. If source ac
 - [ ] Build the three dashboard screens with synthetic F-1 and J-1 profiles.
 - [ ] Implement a small set of reviewed deadline rules with complete input and source provenance.
 - [ ] Add task confirmation, local reminders, and calendar export.
-- [ ] Add optional local summaries that link back to evidence.
+- [ ] Define separate input/output contracts for each agent and wire their sequential handoffs in FastAPI.
+- [ ] Add the Policy Reader and Student Language Guide as separate local AI roles; deliver simple, friendly English, Chinese, and Vietnamese with source links and protected facts.
+- [ ] Localize interface labels, checklists, and reminder templates; review representative translations with bilingual speakers.
 - [ ] Demonstrate one simulated policy change and one explained personal reminder; run the acceptance tests.
 
 ### After the demo
