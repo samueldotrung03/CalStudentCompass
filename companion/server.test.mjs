@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm, stat, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +19,17 @@ const TEMPLATES = [{
   id: 'manual-checklist', title: 'Confirm a personal task', visaType: 'F-1', kind: 'personal',
   description: 'Choose and confirm your own date.', sourceId: SOURCES[0].id, requiresConfirmation: true,
 }];
+// Fictional reference fixtures verify behavior without making policy claims.
+const KNOWLEDGE = {
+  checkedOn: '2026-12-01',
+  sources: [{ id: 'test-advisor-source', title: 'Test official reference', url: 'https://internationaloffice.berkeley.edu/', agency: 'Test agency', checkedOn: '2026-12-01', excerpt: 'Test reference excerpt. Consult an advisor.', verificationStatus: 'verified' }],
+  documentTypes: [{ id: 'i20', label: 'I-20', description: 'Test document description.', visaTypes: ['F-1'], sourceIds: ['test-advisor-source'] }],
+  faqs: [
+    { id: 'test-i20', question: 'Where is the I-20 reference?', answer: 'Test reference answer; consult an advisor.', visaTypes: ['F-1'], keywords: { en: ['I-20'], 'zh-CN': ['学校文件'], vi: ['giấy trường'] }, sourceIds: ['test-advisor-source'] },
+    { id: 'test-ds2019', question: 'Where is the DS-2019 reference?', answer: 'Test sponsor reference answer.', visaTypes: ['J-1'], keywords: { en: ['DS-2019'], 'zh-CN': ['交流文件'], vi: ['giấy trao đổi'] }, sourceIds: ['test-advisor-source'] },
+  ],
+  advising: [{ id: 'test-advisor', title: 'Test advisor', label: 'Test advising link', url: 'https://internationaloffice.berkeley.edu/', description: 'Test advisor contact route.', visaTypes: ['F-1', 'J-1'], campus: 'UC Berkeley', checkedOn: '2026-12-01', sourceIds: ['test-advisor-source'] }],
+};
 const PROFILE = { name: 'Real Student', visaType: 'F-1', campus: 'UC Berkeley', sponsor: 'Campus sponsor' };
 const KEY = 'PRIVATE-TEST-KEY-do-not-return';
 function validateMonitorUrl(raw) {
@@ -46,7 +59,7 @@ async function fixture(t, options = {}) {
   });
   async function start(extra = {}) {
     const app = await createApp({
-      port: 0, sources: SOURCES, templates: TEMPLATES,
+      port: 0, sources: SOURCES, templates: TEMPLATES, advisorKnowledge: KNOWLEDGE,
       monitorAdapter: { validateMonitorUrl, syncMonitor: async () => monitorResult() },
       ...options, ...extra, dataDir,
     });
@@ -78,7 +91,12 @@ async function fixture(t, options = {}) {
       assert.equal(result.status, 201, result.raw);
       return result.json;
     };
-    return { app, request, profile, deadline, port, origin, dataDir, start };
+    const document = async (profileId, body = {}) => {
+      const result = await request('/api/documents', { method: 'POST', body: { profileId, type: 'passport', ...body } });
+      assert.equal(result.status, 201, result.raw);
+      return result.json;
+    };
+    return { app, request, profile, deadline, document, port, origin, dataDir, start };
   }
   return start();
 }
@@ -93,6 +111,35 @@ function rawRequest(port, { path = '/api/bootstrap', method = 'GET', headers = {
     req.end(body);
   });
 }
+async function interleavedRequest(f, path, { method = 'PATCH', body }, whilePending) {
+  const payload = JSON.stringify(body);
+  let enter;
+  const entered = new Promise((resolve) => { enter = resolve; });
+  // The production handler has reached jsonBody; acknowledge actual partial-body
+  // receipt before allowing another request to commit, without timing assumptions.
+  f.app.server.once('request', (req) => req.once('data', enter));
+  let req;
+  const response = new Promise((resolve, reject) => {
+    req = http.request({ host: '127.0.0.1', port: f.port, path, method, headers: {
+      'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload),
+    } }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    });
+    req.on('error', reject);
+    req.write(payload.slice(0, -1));
+  });
+  let result;
+  try {
+    await entered;
+    await whilePending();
+  } finally {
+    req.end(payload.slice(-1));
+    result = await response;
+  }
+  return result;
+}
 const post = (body) => ({ method: 'POST', body });
 
 test('bootstrap is empty, catalog-backed, local-date based, and safe by default', async (t) => {
@@ -100,8 +147,9 @@ test('bootstrap is empty, catalog-backed, local-date based, and safe by default'
   const f = await fixture(t, { monitorAdapter: { validateMonitorUrl, syncMonitor: async () => { calls++; return monitorResult(); } } });
   const { status, json, headers } = await f.request('/api/bootstrap');
   assert.equal(status, 200);
-  assert.deepEqual(Object.keys(json).sort(), ['deadlines', 'health', 'profiles', 'settings', 'sources', 'templates', 'today', 'updates']);
-  for (const key of ['profiles', 'deadlines', 'updates']) assert.deepEqual(json[key], []);
+  assert.deepEqual(Object.keys(json).sort(), ['advisorKnowledge', 'deadlines', 'documents', 'followUps', 'health', 'profiles', 'settings', 'sources', 'templates', 'today', 'updates']);
+  for (const key of ['profiles', 'deadlines', 'documents', 'followUps', 'updates']) assert.deepEqual(json[key], []);
+  assert.deepEqual(json.advisorKnowledge, KNOWLEDGE);
   assert.deepEqual(json.sources, SOURCES);
   assert.deepEqual(json.templates, TEMPLATES);
   assert.deepEqual(json.settings, { monitorUrl: 'http://127.0.0.1:5000', monitorConfigured: false, apiKeyConfigured: false, autoSync: false, intervalMinutes: 30 });
@@ -149,6 +197,63 @@ test('deadline CRUD stores manual dates without deriving additional tasks', asyn
   result = await f.request(`/api/deadlines/${row.id}`, { method: 'DELETE', body: {} });
   assert.deepEqual(result.json, { deleted: true });
   assert.deepEqual((await f.request('/api/bootstrap')).json.deadlines, []);
+});
+
+test('interleaved PATCHes preserve disjoint saved fields after partial request bodies', async (t) => {
+  for (const table of ['profiles', 'deadlines', 'documents', 'updates']) {
+    await t.test(table, async (t) => {
+      const f = await fixture(t);
+      const owner = await f.profile();
+      let row;
+      let slow;
+      let fast;
+      if (table === 'profiles') { row = owner; slow = { name: 'Slow saved name' }; fast = { sponsor: 'Fast saved sponsor' }; }
+      if (table === 'deadlines') { row = await f.deadline(owner.id); slow = { title: 'Slow saved title' }; fast = { note: 'Fast saved note' }; }
+      if (table === 'documents') { row = await f.document(owner.id); slow = { status: 'on_file' }; fast = { note: 'Fast saved note' }; }
+      if (table === 'updates') {
+        row = (await f.request('/api/demo', post({}))).json.updates[0];
+        // Updates expose only status: the last completed body wins that field.
+        slow = { status: 'unreviewed' }; fast = { status: 'reviewed' };
+      }
+      const path = `/api/${table}/${row.id}`;
+      const result = await interleavedRequest(f, path, { body: slow }, async () => {
+        const saved = await f.request(path, { method: 'PATCH', body: fast });
+        assert.equal(saved.status, 200);
+        assert.deepEqual(saved.json, { ...row, ...fast });
+      });
+      assert.equal(result.status, 200);
+      assert.deepEqual(result.json, { ...row, ...fast, ...slow });
+      await f.app.close();
+      const restarted = await f.start();
+      assert.deepEqual((await restarted.request('/api/bootstrap')).json[table].find((item) => item.id === row.id), result.json);
+    });
+  }
+});
+
+test('interleaved PATCH/DELETE and DELETE/DELETE return 404 after deletion during partial bodies', async (t) => {
+  for (const table of ['profiles', 'deadlines', 'documents', 'updates']) {
+    for (const method of table === 'updates' ? ['PATCH'] : ['PATCH', 'DELETE']) {
+      await t.test(`${method} ${table}`, async (t) => {
+        const f = await fixture(t);
+        const owner = await f.profile();
+        let row = owner;
+        if (table === 'deadlines') row = await f.deadline(owner.id);
+        if (table === 'documents') row = await f.document(owner.id);
+        if (table === 'updates') row = (await f.request('/api/demo', post({}))).json.updates[0];
+        const path = `/api/${table}/${row.id}`;
+        const body = method === 'DELETE' ? {} : table === 'updates' ? { status: 'reviewed' } : table === 'profiles' ? { name: 'Must not save' } : { note: 'Must not save' };
+        const result = await interleavedRequest(f, path, { method, body }, async () => {
+          const deleted = table === 'updates'
+            ? await f.request('/api/demo/clear', post({}))
+            : await f.request(path, { method: 'DELETE' });
+          assert.equal(deleted.status, 200);
+        });
+        assert.equal(result.status, 404);
+        assert.deepEqual(result.json, { error: 'Item not found.' });
+        assert.ok(!(await f.request('/api/bootstrap')).json[table].some((item) => item.id === row.id));
+      });
+    }
+  }
 });
 
 test('validates Gregorian dates including leap-century exceptions, types, and required fields', async (t) => {
@@ -294,7 +399,7 @@ test('demo seeding is unmistakably fictional, idempotent, offline, and clear pre
   assert.equal(first.json.updates[0].isDemo, true);
   assert.match(first.json.updates[0].summary, /no page was fetched/);
   const second = await f.request('/api/demo', { method: 'POST' });
-  for (const key of ['profiles', 'deadlines', 'updates']) assert.deepEqual(second.json[key], first.json[key]);
+  for (const key of ['profiles', 'deadlines', 'documents', 'updates', 'followUps']) assert.deepEqual(second.json[key], first.json[key]);
   assert.equal(calls, 0);
   const demoTask = await f.deadline(demos[0].id);
   assert.equal(demoTask.isDemo, true);
@@ -567,11 +672,99 @@ test('automatic sync requires explicit opt-in and configuration, and shutdown ca
   await f.app.close();
 });
 
+test('bundled Geist font and full license are served byte-for-byte with GET/HEAD only', async (t) => {
+  const f = await fixture(t);
+  // Pin the verified local Fontsource originals, including the complete copyright/OFL notice.
+  const assets = [
+    { path: '/geist-latin-variable.woff2', type: 'font/woff2', length: 29400, sha256: '19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1' },
+    { path: '/Geist-OFL.txt', type: 'text/plain; charset=utf-8', length: 4486, sha256: '71609cbb5c78b5870d712eab73a31d76622635c6ed034ab5cee3b9ecbda8685f' },
+  ];
+  const securityHeaders = {
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'cross-origin-resource-policy': 'same-origin',
+    'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  };
+  for (const asset of assets) {
+    const response = await fetch(`${f.origin}${asset.path}`);
+    assert.equal(response.status, 200, asset.path);
+    assert.equal(response.headers.get('content-type'), asset.type);
+    assert.equal(response.headers.get('content-length'), String(asset.length));
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.length, asset.length);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256);
+    if (asset.type === 'font/woff2') {
+      assert.equal(bytes.toString('ascii', 0, 4), 'wOF2');
+      assert.equal(bytes.readUInt32BE(8), bytes.length, 'WOFF2 header declares the actual binary length');
+    } else {
+      const license = bytes.toString('utf8');
+      assert.match(license, /Copyright 2024 The Geist Project Authors \(https:\/\/github\.com\/vercel\/geist-font\)/);
+      assert.match(license, /SIL OPEN FONT LICENSE Version 1\.1 - 26 February 2007/);
+      for (const section of ['PREAMBLE', 'DEFINITIONS', 'PERMISSION & CONDITIONS', 'TERMINATION', 'DISCLAIMER']) {
+        assert.ok(license.includes(`\n${section}\n`), section);
+      }
+      assert.ok(license.trimEnd().endsWith('OTHER DEALINGS IN THE FONT SOFTWARE.'));
+    }
+    const head = await f.request(asset.path, { method: 'HEAD' });
+    assert.equal(head.status, 200, asset.path);
+    assert.equal(head.headers.get('content-type'), asset.type);
+    assert.equal(head.headers.get('content-length'), String(bytes.length));
+    assert.equal(head.raw, '');
+    for (const [name, value] of Object.entries(securityHeaders)) {
+      assert.equal(response.headers.get(name), value);
+      assert.equal(head.headers.get(name), value);
+    }
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+      assert.equal((await f.request(asset.path, { method })).status, 404, `${method} ${asset.path}`);
+    }
+    assert.equal((await f.request(asset.path, { headers: { Origin: 'https://evil.example' } })).status, 403);
+    assert.equal((await f.request(asset.path, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.equal((await rawRequest(f.port, { path: asset.path, headers: { Host: 'evil.example' } })).status, 403);
+  }
+});
+
+test('only the exact local translation module route is served with JavaScript MIME and GET/HEAD', async (t) => {
+  const f = await fixture(t);
+  const response = await f.request('/locales.mjs');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.match(response.raw, /SUPPORTED_LOCALES/);
+  assert.match(response.raw, /normalizeLocale/);
+  assert.match(response.raw, /translate/);
+  const head = await f.request('/locales.mjs', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(response.raw)));
+  assert.equal(head.raw, '');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.equal(response.headers.get('content-security-policy'), "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  assert.equal((await f.request('/locales.mjs', { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await f.request('/locales.mjs', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  assert.equal((await rawRequest(f.port, { path: '/locales.mjs', headers: { Host: 'evil.example' } })).status, 403);
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+    assert.equal((await f.request('/locales.mjs', { method })).status, 404);
+  }
+  for (const path of ['/public/locales.mjs', '/locales.js', '/Locales.mjs', '/locales.mjs.bak', '/locales.mjs/extra', '/%6cocales.mjs', '/..%2flocales.mjs', '/locales.mjs/..%2fserver.mjs', '/public/../locales.mjs', '/./locales.mjs', '/%2e/locales.mjs', '/public/%2e%2e/locales.mjs']) {
+    assert.equal((await rawRequest(f.port, { path })).status, 404, path);
+  }
+});
+
 test('only allowlisted static assets can be served; private files and path traversal stay inaccessible', async (t) => {
   const f = await fixture(t);
   await f.profile();
-  for (const path of ['/server.mjs', '/package.json', '/monitor.mjs', '/data/sources.json', '/.local/assistant.sqlite', '/assistant.sqlite', '/public/../server.mjs', '/%2e%2e/server.mjs', '/%2e%2e%2fserver.mjs', '/.git/config', '/constructor', '/__proto__']) {
-    const result = await f.request(path);
+  for (const path of [
+    '/server.mjs', '/package.json', '/monitor.mjs', '/data/sources.json', '/.local/assistant.sqlite', '/assistant.sqlite',
+    '/public/../server.mjs', '/%2e%2e/server.mjs', '/%2e%2e%2fserver.mjs', '/.git/config', '/constructor', '/__proto__',
+    '/public/geist-latin-variable.woff2', '/fonts/geist-latin-variable.woff2', '/geist-latin-wght-normal.woff2',
+    '/geist-latin-variable.woff', '/geist-latin-variable.woff2.bak', '/Geist-Latin-Variable.woff2',
+    '/Geist-OFL.TXT', '/LICENSE', '/public/Geist-OFL.txt', '/geist-latin-variable.woff2/extra',
+    '/geist-latin-variable.woff2/..%2fserver.mjs', '/%2e%2e%2fcompanion%2fserver.mjs', '/..%5cserver.mjs',
+  ]) {
+    const result = await rawRequest(f.port, { path });
     assert.equal(result.status, 404, path);
     assert.ok(!result.raw.includes('SQLite format'));
     assert.ok(!result.raw.includes('DatabaseSync'));
@@ -652,7 +845,7 @@ test('a slow settings validator cannot overwrite a concurrent API-key save', asy
 });
 
 test('actual bundled catalogs and dynamically imported adapter validate locally without syncing', async (t) => {
-  const f = await fixture(t, { sources: undefined, templates: undefined, monitorAdapter: undefined });
+  const f = await fixture(t, { sources: undefined, templates: undefined, advisorKnowledge: undefined, monitorAdapter: undefined });
   const boot = (await f.request('/api/bootstrap')).json;
   assert.ok(boot.sources.length > 0);
   assert.ok(boot.templates.length > 0);
@@ -677,7 +870,7 @@ test('ASSISTANT_DATA_DIR overrides the home database without starting a listener
     finally { await rm(root, { recursive: true, force: true }); }
   });
   process.env.ASSISTANT_DATA_DIR = join(root, 'from-env');
-  app = await createApp({ port: 0, sources: SOURCES, templates: TEMPLATES });
+  app = await createApp({ port: 0, sources: SOURCES, templates: TEMPLATES, advisorKnowledge: KNOWLEDGE });
   assert.equal(app.server.listening, false);
   assert.ok((await stat(join(root, 'from-env', 'assistant.sqlite'))).isFile());
   await assert.rejects(createApp({ port: 'invalid', sources: SOURCES, templates: TEMPLATES }), /Invalid PORT/);
@@ -693,7 +886,330 @@ test('new storage is private and existing directory permissions are not changed'
   const existing = join(root, 'existing');
   await mkdir(existing, { mode: 0o750 });
   const before = (await stat(existing)).mode;
-  const app = await createApp({ dataDir: existing, sources: SOURCES, templates: TEMPLATES, port: 0 });
+  const app = await createApp({ dataDir: existing, sources: SOURCES, templates: TEMPLATES, advisorKnowledge: KNOWLEDGE, port: 0 });
   await app.close();
   assert.equal((await stat(existing)).mode, before);
+});
+
+test('document CRUD stores only bounded metadata and patches retain other saved fields', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile();
+  const other = await f.profile({ name: 'Another person' });
+  const note = 'User note: Nguyễn / 张三 / <b>literal text</b>';
+  const row = await f.document(owner.id, { type: 'i20', status: 'on_file', expiresOn: '2000-02-29', reviewOn: '2028-01-01', note });
+  assert.deepEqual(row, { id: row.id, profileId: owner.id, type: 'i20', status: 'on_file', expiresOn: '2000-02-29', reviewOn: '2028-01-01', note, isDemo: false });
+  assert.deepEqual((await f.request('/api/bootstrap')).json.documents, [row]);
+  assert.deepEqual((await f.request('/api/bootstrap')).json.deadlines, [], 'No automatically derived tasks');
+  let result = await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { status: 'needs_review' } });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.json, { ...row, status: 'needs_review' });
+  result = await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { profileId: other.id, expiresOn: '' } });
+  assert.equal(result.status, 200);
+  assert.equal(result.json.profileId, other.id);
+  assert.equal(result.json.expiresOn, '');
+  assert.equal(result.json.reviewOn, row.reviewOn);
+  assert.equal(result.json.note, note);
+  assert.equal((await f.request(`/api/documents/${row.id}`)).status, 405, 'Reads are through bootstrap');
+  assert.equal((await f.request('/api/documents')).status, 404);
+  assert.equal((await f.request(`/api/documents/${row.id}`, { method: 'DELETE', body: { unexpected: true } })).status, 400);
+  assert.equal((await f.request('/api/bootstrap')).json.documents.length, 1);
+  assert.deepEqual((await f.request(`/api/documents/${row.id}`, { method: 'DELETE' })).json, { deleted: true });
+  assert.equal((await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: {} })).status, 404);
+  assert.deepEqual((await f.request('/api/bootstrap')).json.documents, []);
+});
+
+test('document dates, types, states, identifiers and metadata-only shapes validate without partial changes', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile();
+  const j1 = await f.profile({ visaType: 'J-1' });
+  for (const type of ['i20', 'passport', 'visa', 'i94', 'ead', 'i797', 'sevis_receipt']) {
+    const row = await f.document(owner.id, { type });
+    assert.equal(row.status, 'not_started');
+    assert.equal(row.expiresOn, '');
+    assert.equal(row.reviewOn, '');
+  }
+  assert.equal((await f.document(j1.id, { type: 'ds2019' })).type, 'ds2019');
+  for (const date of ['2023-02-29', '1900-02-29', '2100-02-29', '2024-02-30', '2024-04-31', '0000-01-01', '2024-00-01', '2024-13-01', '2024-01-00', '2024-1-01', '2024-01-01T00:00:00Z', null, 20240101]) {
+    for (const field of ['expiresOn', 'reviewOn']) {
+      assert.equal((await f.request('/api/documents', post({ profileId: owner.id, type: 'passport', [field]: date }))).status, 400, `${field}: ${date}`);
+    }
+  }
+  for (const date of ['2024-02-29', '2000-02-29', '0001-01-01', '9999-12-31', '']) await f.document(owner.id, { reviewOn: date });
+  const row = await f.document(owner.id, { note: 'Retain this', expiresOn: '2028-01-01' });
+  const before = (await f.request('/api/bootstrap')).json;
+  for (const fields of [
+    { type: 'upload' }, { type: 'I-20' }, { type: null }, { status: 'expired' }, { status: null },
+    { note: null }, { note: 'x'.repeat(2001) }, { note: '\u0000' }, { isDemo: true }, { isDemo: 'false' },
+    { documentNumber: 'not-supported' }, { passportId: 'not-supported' }, { sevisId: 'not-supported' }, { file: 'not-supported' },
+    { profileId: null }, { profileId: 'bad id' }, { expiresOn: false }, { reviewOn: [] }, { type: 'ds2019' },
+  ]) {
+    assert.equal((await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { note: 'Must not save', ...fields } })).status, 400, JSON.stringify(fields));
+  }
+  assert.equal((await f.request('/api/documents', post({ profileId: j1.id, type: 'i20' }))).status, 400);
+  assert.equal((await f.request('/api/documents', post({ profileId: 'missing', type: 'passport' }))).status, 404);
+  assert.equal((await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { profileId: 'missing', note: 'Must not save' } })).status, 404);
+  for (const body of [null, [], 'text', 12, {}, { profileId: owner.id }, { profileId: owner.id, type: 'passport', id: 'custom' }]) {
+    assert.equal((await f.request('/api/documents', post(body))).status, 400);
+  }
+  const polluted = await f.request('/api/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, rawBody: `{"profileId":"${owner.id}","type":"passport","__proto__":{"polluted":true}}` });
+  assert.equal(polluted.status, 400);
+  assert.equal({}.polluted, undefined);
+  for (const id of ['bad%20id', '%00', 'x'.repeat(201)]) {
+    assert.equal((await f.request(`/api/documents/${id}`, { method: 'PATCH', body: {} })).status, 400);
+  }
+  assert.deepEqual((await f.request('/api/bootstrap')).json, before, 'All rejected writes leave data and feed unchanged');
+});
+
+test('visa transitions reject incompatible saved documents without mutating any records', async (t) => {
+  for (const [visaType, nextVisa, type, label] of [['F-1', 'J-1', 'i20', 'I-20'], ['J-1', 'F-1', 'ds2019', 'DS-2019']]) {
+    await t.test(`${visaType} to ${nextVisa}`, async (t) => {
+      const f = await fixture(t);
+      const owner = await f.profile({ visaType });
+      const doc = await f.document(owner.id, { type, status: 'on_file', note: 'Retain original metadata' });
+      await f.document(owner.id, { type: 'passport' });
+      await f.deadline(owner.id);
+      const before = (await f.request('/api/bootstrap')).json;
+      const result = await f.request(`/api/profiles/${owner.id}`, { method: 'PATCH', body: { visaType: nextVisa, name: 'Must not save', sponsor: 'Must not save' } });
+      assert.equal(result.status, 400);
+      assert.ok(result.json.error.includes(label), result.json.error);
+      assert.match(result.json.error, /move.*compatible profile/i, 'The error offers a non-destructive recovery action');
+      assert.deepEqual((await f.request('/api/bootstrap')).json, before);
+      await f.app.close();
+      const restarted = await f.start();
+      assert.deepEqual((await restarted.request('/api/bootstrap')).json, before, 'Rejected transition does not persist any changes');
+      const edited = await restarted.request(`/api/profiles/${owner.id}`, { method: 'PATCH', body: { visaType, name: 'Updated same-visa name' } });
+      assert.equal(edited.status, 200);
+      assert.deepEqual(edited.json, { ...owner, name: 'Updated same-visa name' });
+      const metadata = await restarted.request(`/api/documents/${doc.id}`, { method: 'PATCH', body: { note: 'Still editable' } });
+      assert.equal(metadata.status, 200);
+      assert.deepEqual(metadata.json, { ...doc, note: 'Still editable' });
+    });
+  }
+});
+
+test('visa transitions allow compatible metadata and ignore another profile\'s documents', async (t) => {
+  for (const [visaType, nextVisa, type] of [['F-1', 'J-1', 'i20'], ['J-1', 'F-1', 'ds2019']]) {
+    await t.test(`${visaType} to ${nextVisa}`, async (t) => {
+      const f = await fixture(t);
+      const owner = await f.profile({ visaType });
+      const other = await f.profile({ visaType });
+      await f.document(other.id, { type });
+      for (const sharedType of ['passport', 'visa', 'i94', 'ead', 'i797', 'sevis_receipt']) await f.document(owner.id, { type: sharedType });
+      const before = (await f.request('/api/bootstrap')).json;
+      const result = await f.request(`/api/profiles/${owner.id}`, { method: 'PATCH', body: { visaType: nextVisa, sponsor: 'Updated sponsor' } });
+      assert.equal(result.status, 200);
+      assert.deepEqual(result.json, { ...owner, visaType: nextVisa, sponsor: 'Updated sponsor' });
+      const after = (await f.request('/api/bootstrap')).json;
+      assert.deepEqual(after.documents, before.documents, 'No metadata is converted or removed');
+      assert.deepEqual(after.profiles.find((row) => row.id === other.id), other);
+      for (const doc of after.documents.filter((row) => row.profileId === owner.id)) {
+        const edited = await f.request(`/api/documents/${doc.id}`, { method: 'PATCH', body: { note: 'Still compatible' } });
+        assert.equal(edited.status, 200);
+        assert.deepEqual(edited.json, { ...doc, note: 'Still compatible' });
+      }
+    });
+  }
+});
+
+test('profile deletion cascades its documents only and reparenting updates the foreign key', async (t) => {
+  const f = await fixture(t);
+  const first = await f.profile();
+  const second = await f.profile();
+  const removed = await f.document(first.id);
+  const moved = await f.document(first.id);
+  const retained = await f.document(second.id);
+  assert.equal((await f.request(`/api/documents/${moved.id}`, { method: 'PATCH', body: { profileId: second.id } })).status, 200);
+  assert.equal((await f.request(`/api/profiles/${first.id}`, { method: 'DELETE' })).status, 200);
+  const boot = (await f.request('/api/bootstrap')).json;
+  assert.deepEqual(boot.documents.map((row) => row.id), [moved.id, retained.id]);
+  assert.ok(boot.documents.every((row) => row.profileId === second.id));
+  assert.ok(!boot.followUps.some((row) => row.recordId === removed.id));
+});
+
+test('document and demo classification cannot mix, repeat seed preserves edits, and clear removes only fictional records', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile();
+  const realDocument = await f.document(owner.id, { type: 'i20', status: 'on_file', note: 'Real saved metadata' });
+  const first = (await f.request('/api/demo', post({}))).json;
+  const documents = first.documents.filter((row) => row.isDemo);
+  assert.equal(documents.length, 3);
+  assert.deepEqual(documents.map((row) => row.type).sort(), ['ds2019', 'i20', 'passport']);
+  for (const row of documents) {
+    assert.match(row.note, /DEMO.*Fictional/);
+    assert.match(row.note, /not legal deadlines or rules/);
+    assert.ok(row.reviewOn > first.today);
+    const profile = first.profiles.find((item) => item.id === row.profileId);
+    assert.equal(profile.isDemo, true);
+    assert.equal(profile.visaType, row.type === 'ds2019' ? 'J-1' : 'F-1');
+  }
+  assert.deepEqual((await f.request('/api/demo', post({}))).json.documents, first.documents);
+  const sample = documents.find((row) => row.type === 'i20');
+  const createdDemoDocument = await f.document(sample.profileId);
+  assert.equal(createdDemoDocument.isDemo, true);
+  for (const [row, profileId] of [[realDocument, sample.profileId], [sample, owner.id]]) {
+    const result = await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { profileId } });
+    assert.equal(result.status, 400);
+  }
+  for (const [row, isDemo] of [[realDocument, true], [sample, false]]) {
+    assert.equal((await f.request(`/api/documents/${row.id}`, { method: 'PATCH', body: { isDemo } })).status, 400);
+  }
+  assert.equal((await f.request('/api/documents', post({ profileId: sample.profileId, type: 'passport', isDemo: false }))).status, 400);
+  assert.equal((await f.request(`/api/profiles/${sample.profileId}`, { method: 'PATCH', body: { isDemo: false } })).status, 400);
+  const edited = await f.request(`/api/documents/${sample.id}`, { method: 'PATCH', body: { note: 'DEMO — Edited fictional sample', reviewOn: '' } });
+  assert.equal(edited.status, 200);
+  assert.deepEqual((await f.request('/api/demo', post({}))).json.documents.find((row) => row.id === sample.id), edited.json);
+  const cleared = (await f.request('/api/demo/clear', post({}))).json;
+  assert.deepEqual(cleared.documents, [realDocument]);
+  assert.deepEqual(cleared.profiles, [owner]);
+  assert.ok(cleared.followUps.every((row) => !row.isDemo));
+  assert.deepEqual((await f.request('/api/demo/clear', post({}))).json, cleared);
+  assert.equal((await f.request('/api/demo', post({}))).json.documents.length, 4, 'Explicit re-seeding remains available');
+});
+
+test('failed demo seed and clear roll back documents and all other sample rows together', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile();
+  const collision = { id: 'demo-document-f1-passport', profileId: owner.id, type: 'passport', status: 'on_file', expiresOn: '', reviewOn: '', note: 'Non-demo legacy metadata', isDemo: false };
+  const database = new DatabaseSync(join(f.dataDir, 'assistant.sqlite'));
+  try {
+    database.prepare('INSERT INTO documents(id, profile_id, data, is_demo) VALUES (?, ?, ?, 0)').run(collision.id, owner.id, JSON.stringify(collision));
+    const before = (await f.request('/api/bootstrap')).json;
+    assert.equal((await f.request('/api/demo', post({}))).status, 409);
+    assert.deepEqual((await f.request('/api/bootstrap')).json, before, 'Neither a fictional profile nor its first document survives the conflict');
+    assert.equal((await f.request(`/api/documents/${collision.id}`, { method: 'DELETE' })).status, 200);
+    const seeded = (await f.request('/api/demo', post({}))).json;
+    database.exec("CREATE TRIGGER fail_sample_clear BEFORE DELETE ON profiles WHEN OLD.is_demo = 1 BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END;");
+    assert.equal((await f.request('/api/demo/clear', post({}))).status, 500);
+    assert.deepEqual((await f.request('/api/bootstrap')).json, seeded, 'Rollback restores deleted documents, tasks and changes');
+    database.exec('DROP TRIGGER fail_sample_clear;');
+    const cleared = (await f.request('/api/demo/clear', post({}))).json;
+    assert.deepEqual(cleared.profiles, [owner]);
+    assert.deepEqual(cleared.documents, []);
+    assert.deepEqual(cleared.deadlines, []);
+    assert.deepEqual(cleared.updates, []);
+  } finally { database.close(); }
+});
+
+test('bootstrap follow-ups track saved reviews, expiries, tasks and global changes without changing records', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile({ programEndDate: '2020-01-01', eadEndDate: '2020-01-01' });
+  const other = await f.profile();
+  const task = await f.deadline(owner.id, { dueDate: '2028-01-02' });
+  const doc = await f.document(owner.id, { status: 'on_file', reviewOn: '2028-01-01', expiresOn: '2000-02-29' });
+  const undated = await f.document(other.id, { status: 'in_progress' });
+  await f.request('/api/settings', post({ monitorUrl: 'http://127.0.0.1:5000' }));
+  await f.request('/api/sync', post({}));
+  const before = (await f.request('/api/bootstrap')).json;
+  assert.deepEqual(before.followUps.filter((row) => row.date).map((row) => row.date), ['2000-02-29', '2028-01-01', '2028-01-02']);
+  assert.equal(before.followUps.length, 5, 'Profile end dates do not infer tasks');
+  assert.deepEqual(before.followUps.filter((row) => row.recordId === doc.id).map((row) => row.reason), ['document_expiry', 'document_review']);
+  assert.equal(before.followUps.find((row) => row.recordId === undated.id).profileId, other.id);
+  assert.equal(before.followUps.find((row) => row.kind === 'change').profileId, null);
+  assert.equal(before.followUps.find((row) => row.kind === 'change').date, '', 'Detection timestamp is not a saved planning date');
+  assert.equal(before.documents.find((row) => row.id === doc.id).status, 'on_file', 'An old expiry never silently changes status');
+  assert.deepEqual((await f.request('/api/bootstrap')).json, before, 'GET does not persist derived work');
+  await f.request(`/api/deadlines/${task.id}`, { method: 'PATCH', body: { status: 'completed' } });
+  await f.request(`/api/updates/${before.updates[0].id}`, { method: 'PATCH', body: { status: 'reviewed' } });
+  await f.request(`/api/documents/${undated.id}`, { method: 'PATCH', body: { status: 'on_file' } });
+  const after = (await f.request('/api/bootstrap')).json;
+  assert.deepEqual(after.followUps.map((row) => row.recordId), [doc.id, doc.id]);
+  assert.equal(after.deadlines.length, before.deadlines.length);
+  assert.equal(after.updates.length, before.updates.length);
+  assert.equal(after.documents.length, before.documents.length);
+});
+
+test('advisor ask validates fields, scopes evidence by profile, returns local Unicode matches, and never mutates storage', async (t) => {
+  let calls = 0;
+  const f = await fixture(t, { monitorAdapter: { validateMonitorUrl, syncMonitor: async () => { calls++; return monitorResult(); } } });
+  const owner = await f.profile();
+  const other = await f.profile({ visaType: 'J-1' });
+  await f.document(owner.id);
+  await f.request('/api/settings', post({ apiKey: KEY }));
+  const before = (await f.request('/api/bootstrap')).json;
+  for (const question of ['I-20', '  学校文件  ', 'giấy trường'.normalize('NFD'), 'Ｉ－２０']) {
+    const result = await f.request('/api/advisor/ask', post({ question, profileId: owner.id }));
+    assert.equal(result.status, 200);
+    assert.deepEqual(Object.keys(result.json).sort(), ['advising', 'answers', 'notice', 'status']);
+    assert.equal(result.json.status, 'matched');
+    assert.deepEqual(result.json.answers, [KNOWLEDGE.faqs[0]]);
+    assert.deepEqual(result.json.advising, KNOWLEDGE.advising);
+    assert.match(result.json.notice, /not.*legal-validity guarantee/);
+    assert.ok(!result.raw.includes(KEY));
+  }
+  for (const body of [
+    { question: 'I-20', profileId: other.id }, { question: 'Unknown question', profileId: owner.id },
+    { question: 'Can I work with I-20?', profileId: owner.id }, { question: '<script>I-20</script>', profileId: null },
+  ]) {
+    const result = await f.request('/api/advisor/ask', post(body));
+    assert.equal(result.status, 200);
+    assert.equal(result.json.status, 'no_match');
+    assert.deepEqual(result.json.answers, []);
+    assert.deepEqual(result.json.advising, KNOWLEDGE.advising);
+  }
+  assert.equal((await f.request('/api/advisor/ask', post({ question: 'DS-2019', profileId: null }))).json.status, 'matched');
+  for (const body of [
+    null, [], 'text', {}, { question: 'I-20' }, { question: '', profileId: null }, { question: '  ', profileId: null },
+    { question: 'x'.repeat(1001), profileId: null }, { question: 42, profileId: null },
+    { question: 'I-20\u0000', profileId: null }, { question: 'I-20', profileId: 'bad id' },
+    { question: 'I-20', profileId: null, apiKey: 'not-supported' },
+  ]) assert.equal((await f.request('/api/advisor/ask', post(body))).status, 400, JSON.stringify(body));
+  assert.equal((await f.request('/api/advisor/ask', post({ question: 'I-20', profileId: 'missing' }))).status, 404);
+  assert.deepEqual((await f.request('/api/bootstrap')).json, before);
+  assert.equal(calls, 0, 'Q&A never fetches the monitor or a provider');
+  await f.app.close();
+  const database = new DatabaseSync(join(f.dataDir, 'assistant.sqlite'));
+  try {
+    assert.deepEqual(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((row) => row.name), ['deadlines', 'documents', 'metadata', 'profiles', 'source_states', 'updates'], 'No stored chats or questions');
+  } finally { database.close(); }
+});
+
+test('new document and advisor routes share Host, origin, JSON, body limits and static-file privacy guards', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile();
+  const doc = await f.document(owner.id);
+  const cases = [
+    ['/api/documents', 'POST', { profileId: owner.id, type: 'passport' }],
+    [`/api/documents/${doc.id}`, 'PATCH', { note: 'Edit' }],
+    [`/api/documents/${doc.id}`, 'DELETE', {}],
+    ['/api/advisor/ask', 'POST', { question: 'I-20', profileId: owner.id }],
+  ];
+  const before = (await f.request('/api/bootstrap')).json;
+  for (const [path, method, body] of cases) {
+    assert.equal((await rawRequest(f.port, { path, method, headers: { Host: 'evil.example', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).status, 403);
+    for (const headers of [{ Origin: 'https://evil.example' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+      assert.equal((await f.request(path, { method, body, headers })).status, 403);
+    }
+    assert.equal((await f.request(path, { method, rawBody: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' } })).status, 415);
+    assert.equal((await f.request(path, { method, rawBody: '{invalid', headers: { 'Content-Type': 'application/json' } })).status, 400);
+    assert.equal((await f.request(path, { method, body: { note: 'x'.repeat(70_000) } })).status, 413);
+    assert.equal((await rawRequest(f.port, { path, method, headers: { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' }, body: JSON.stringify({ question: 'x'.repeat(70_000) }) })).status, 413);
+  }
+  for (const path of ['/advisor.mjs', '/advisor.test.mjs', '/data/advisor-knowledge.json']) assert.equal((await f.request(path)).status, 404);
+  assert.deepEqual((await f.request('/api/bootstrap')).json, before);
+});
+
+test('additive old-schema upgrade and restart preserve all existing data and document metadata', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.profile({ programEndDate: '2028-03-01' });
+  await f.deadline(owner.id, { note: 'Legacy task' });
+  await f.request('/api/settings', post({ monitorUrl: 'http://127.0.0.1:5000', apiKey: KEY }));
+  await f.request('/api/sync', post({}));
+  const before = (await f.request('/api/bootstrap')).json;
+  const calendar = (await f.request('/api/calendar.ics')).raw;
+  await f.app.close();
+  const legacy = new DatabaseSync(join(f.dataDir, 'assistant.sqlite'));
+  try { legacy.exec('DROP TABLE documents;'); } finally { legacy.close(); }
+  const upgraded = await f.start();
+  const upgradedBoot = (await upgraded.request('/api/bootstrap')).json;
+  assert.deepEqual(upgradedBoot, before, 'An empty new table does not rewrite legacy records or settings');
+  assert.equal((await upgraded.request('/api/calendar.ics')).raw, calendar);
+  const doc = await upgraded.document(owner.id, { type: 'i20', status: 'needs_review', reviewOn: '2028-02-29', expiresOn: '', note: 'Saved after upgrade' });
+  await upgraded.app.close();
+  const restarted = await f.start();
+  const restored = (await restarted.request('/api/bootstrap')).json;
+  assert.deepEqual(restored.documents, [doc]);
+  for (const key of ['profiles', 'deadlines', 'updates', 'sources', 'settings', 'health']) assert.deepEqual(restored[key], before[key]);
+  assert.equal((await restarted.request('/api/calendar.ics')).raw, calendar);
+  assert.equal((await restarted.request(`/api/profiles/${owner.id}`, { method: 'DELETE' })).status, 200);
+  assert.deepEqual((await restarted.request('/api/bootstrap')).json.documents, []);
 });
