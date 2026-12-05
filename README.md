@@ -52,53 +52,52 @@ InternationalLegalTracker proposes a **source-backed policy inbox and a personal
 4. **Ask for confirmation.** Keep uncertain applicability, conflicting guidance, and proposed rule changes in a review queue. The student confirms their information and consults the appropriate adviser when needed.
 5. **Keep the next action visible.** Show upcoming tasks, configurable reminders, and source freshness without silently rewriting an existing deadline.
 
-**Evidence first. Dates second. AI explanations last.**
+**Evidence is the input. AI explains it. Reviewed rules calculate dates. You confirm the next action.**
 
 ## Proposed architecture
 
-**This architecture is the backbone of the project.** Reuse a mature monitoring service; build the student-specific layer around it instead of creating another general-purpose chatbot.
+**One linear flow, three stages.** Proposed design, not yet implemented.
 
 ```mermaid
-flowchart TD
-    GOV["Official government sources<br/>USCIS · DHS / SEVP · Department of State<br/>Federal Register publications"]
-    CAMPUS["University and sponsor sources<br/>Berkeley International Office first<br/>Other UC campuses added individually"]
-    GOV --> MONITOR["Changedetection.io<br/>Scheduled checks · snapshots · diffs"]
-    CAMPUS --> MONITOR
-    MONITOR --> INGEST["FastAPI companion service<br/>Source registry · deduplication · evidence records"]
-    INGEST --> INBOX["Policy update inbox<br/>Publication type · relevant dates<br/>Needs-review status · source freshness"]
-    INGEST --> AI["Optional local model through Ollama<br/>Summaries and source-backed explanations<br/>No authority to change deadline rules"]
-    AI --> INBOX
-    PROFILE["Local student profile<br/>F-1 or J-1 · campus · sponsor<br/>Confirmed program and authorization dates"]
-    RULES["Human-reviewed, versioned rules<br/>Federal requirements kept separate from<br/>campus and sponsor procedures"]
-    PROFILE --> ENGINE["Deterministic deadline engine"]
-    RULES --> ENGINE
-    INBOX -. "Evidence for human review only" .-> REVIEW["Rule-review workflow<br/>Confirm authority, applicability<br/>and effective dates"]
-    REVIEW -. "Explicit approval before activation" .-> RULES
-    ENGINE --> TASKS["Candidate deadlines and tasks<br/>Inputs · rule version · source citations"]
-    INBOX --> UI["React dashboard<br/>Today · Policy updates · My timeline"]
-    TASKS --> UI
-    UI --> CONFIRM["Student confirms profile and task changes<br/>Questions escalated to DSO or J-1 sponsor"]
-    CONFIRM --> REMIND["Local reminders and calendar export"]
-    INGEST --> DB[("Local SQLite database")]
-    PROFILE --> DB
-    TASKS --> DB
+flowchart LR
+    INPUT["INPUT<br/>Official updates + student profile"] --> AGENT["AI AGENT WORK<br/>Compare · explain · suggest"]
+    AGENT --> OUTPUT["OUTPUT<br/>Cited updates + personal tasks"]
 ```
 
-### Technology choices
+- **Input:** government/Berkeley source changes, confirmed F-1 or J-1 context, and reviewed deadline rules.
+- **Work:** the monitor captures evidence; AI explains its relevance; the backend validates references and independently calculates dates from approved rules.
+- **Output:** **what changed, what may affect you, and what to do next**—with citations, supported deadlines or review notices, and reminders after confirmation.
 
-| Layer | Proposed choice | Why |
-|---|---|---|
-| Monitoring foundation | **Changedetection.io** | Existing page/PDF monitoring, history, diffs, scheduling, notifications, and REST API |
-| Companion backend | **Python + FastAPI** | A small service for ingestion, profile handling, reviewed rules, and task APIs |
-| Local storage | **SQLite**, plus the monitor's own datastore | Keep student data local without a separate database server |
-| Student interface | **React + TypeScript** | A focused dashboard rather than exposing the monitor's administrative interface |
-| AI explanations | **Optional Ollama** | Local summaries without requiring a hosted model account |
-| Deadline calculations | **Deterministic Python rules** | Reproducible dates, explicit inputs, and testable boundary conditions |
-| Reminders | **Local scheduler + calendar export** | Useful reminders without making email or another cloud service a prerequisite |
+**AI explains. Rules calculate. You confirm.** AI cannot activate rules or invent filing dates; F-1 and J-1 workflows stay separate.
 
-The initial integration should use the monitor's **REST API for watches, snapshots, and diffs**. Keep upstream changes minimal and keep student-specific logic in the companion application.
+<details>
+<summary>Expand implementation details, technology, and safeguards</summary>
 
-**Local-first does not mean offline monitoring.** Fetching public sources requires internet access. A sleeping or powered-off laptop cannot perform continuous checks; the dashboard must show stale data and catch up when the service resumes. Calendar exports and any future external notification integrations may move information outside the application and must be explicit user choices.
+### Processing inside the three stages
+
+1. **Collect:** Changedetection.io saves snapshots and diffs; FastAPI deduplicates changes and preserves source URLs, excerpts, and check timestamps.
+2. **Explain:** an optional local Ollama model receives evidence and minimal student context, then drafts a cited summary, possible relevance, and next steps.
+3. **Validate and calculate:** the backend checks references and required fields. The deadline engine uses **original confirmed profile facts + active reviewed rules**, never model-generated dates. Unresolved requirements produce a review notice, not a new deadline.
+4. **Present and confirm:** React shows the update, task, calculation provenance, and source freshness. Student confirmation activates reminders; calendar export is an explicit choice. No automatic filings or work authorization.
+
+### Proposed technology
+
+| Responsibility | Technology |
+|---|---|
+| Monitor public sources and preserve evidence | Changedetection.io REST API |
+| Ingest, validate, calculate dates, and schedule reminders | Python + FastAPI + reviewed deterministic rules |
+| Explain evidence locally | Optional Ollama |
+| Store profile, evidence references, tasks, and confirmations | SQLite, alongside the monitor's own datastore |
+| Show updates and timeline | React + TypeScript |
+| Deliver agreed reminders | Local scheduler + optional calendar export |
+
+**Safety boundaries:** citation checks do not prove legal correctness. Possible policy changes require human rule review; existing confirmed tasks are never silently overwritten. J-1 uses Academic Training rules and the actual sponsor's procedures, not F-1 OPT rules.
+
+**Availability:** if AI fails or is disabled, monitoring, approved-rule calculations, and existing reminders continue with a “summary unavailable” label. Internet is required to fetch sources; a sleeping laptop cannot monitor continuously. Show stale checks and catch up on resume.
+
+**Privacy:** keep profile data local and upstream monitor changes minimal. Calendar exports or external notifications can move information outside the app and require explicit user choice.
+
+</details>
 
 ## Who this is for
 
@@ -203,13 +202,15 @@ The source checkout is pinned to upstream release `0.71.1`; that does not make a
 
 ## How it should work
 
-### Two connected but separate workflows
+### One pipeline, separate responsibilities
 
-**Policy monitoring:** curated public sources → scheduled fetch → snapshots and diffs → evidence-backed update inbox → optional explanation.
+**Input → prepare evidence → AI explanation → backend validation → rule-based calculation → student-facing output → confirmed reminders.**
 
-**Personal planning:** confirmed profile → reviewed rule version → deterministic calculation → candidate task → student confirmation → reminders.
+A new source snapshot or a confirmed profile change can initiate processing. A routine reminder uses an already-confirmed task and does not need a new AI call or source change. SQLite stores the processing record, evidence references, rule versions, tasks, and confirmations across these steps; it is shared local storage, not a separate agent.
 
-An update can trigger a review of a deadline rule, but **there is no direct path from generated text to an authoritative deadline**.
+The **policy card** comes from preserved evidence and a clearly labeled explanation. The **deadline card** comes only from original profile facts and reviewed rules. They appear together in the output, but **an AI explanation is never the source of a filing date**.
+
+A possible rule change is an unresolved review item, not an automatic loop that rewrites the rules. Human approval of a new rule version starts a subsequent calculation; confirmed task changes still require student confirmation.
 
 ### Sources and authority
 
