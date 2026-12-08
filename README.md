@@ -1,4 +1,4 @@
-# InternationalLegalTracker
+# Cal Student Compass
 
 **A local-first personal assistant for international students navigating CPT, OPT, J-1 Academic Training, changing immigration policies, and deadlines that cannot be missed.**
 
@@ -45,7 +45,7 @@ The hardest part is not finding another article. It is knowing **which informati
 
 ## The answer: monitor, explain, calculate, confirm
 
-InternationalLegalTracker proposes a **source-backed policy inbox and a personal deadline timeline**, with a local assistant to explain the evidence.
+Cal Student Compass proposes a **source-backed policy inbox and a personal deadline timeline**, with a local assistant to explain the evidence.
 
 1. **Monitor official sources.** Watch a curated set of government and university pages, preserve snapshots, and record meaningful differences.
 2. **Explain it in your language.** A **Policy Reader agent** identifies what changed and its possible relevance. A **Student Language Guide agent** turns the checked result into short, friendly **English, Chinese, or Vietnamese**, keeping source links, dates, conditions, and uncertainty intact.
@@ -192,7 +192,7 @@ The opportunity is to connect **reliable evidence, personal context, reviewed de
 
 ## Try the monitoring foundation
 
-**There is no runnable InternationalLegalTracker application yet.** The following evaluates the upstream monitor only; it does not install student rules, Berkeley sources, a dashboard, or reminders.
+**There is no runnable Cal Student Compass application yet.** The following evaluates the upstream monitor only; it does not install student rules, Berkeley sources, a dashboard, or reminders.
 
 Prerequisites: Git and a running Docker installation. Run this in a separate working directory, outside this repository. These setup commands have not been runtime-tested as part of this documentation work.
 
