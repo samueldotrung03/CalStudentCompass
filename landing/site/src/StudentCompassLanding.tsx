@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-type Visa = "F-1" | "J-1";
-type View = "plan" | "changes";
+import { GlassEffect } from "./GlassEffect";
 type FlowPhase = "idle" | "input" | "reader" | "explainer" | "output" | "done";
 type AnimatedFlowPhase = Exclude<FlowPhase, "idle" | "done">;
 
@@ -93,36 +92,6 @@ const travelDueDate = new Intl.DateTimeFormat("en-US", {
   weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 }).format(new Date(scenario.travelCheckDate));
 
-const examples = {
-  "F-1": {
-    name: "Winter trip + CPT",
-    route: "F-1 student · UC Berkeley",
-    adviser: "Berkeley International Office",
-    tasks: [
-      { id: "f1-travel", title: "Review U.S. re-entry documents", note: "Use Berkeley’s travel and re-entry guidance before the winter trip.", date: scenario.travelCheckDate },
-      { id: "f1-adviser", title: "Ask Berkeley about summer CPT course timing", note: "Compare the proposed June 1 start with Berkeley’s published summer schedule.", date: "2027-04-30" },
-      { id: "f1-cpt", title: "Check CPT authorization before work", note: "June 1 is the proposed start. Verify authorization and dates on the I-20.", date: scenario.cptDate },
-    ],
-    changeTitle: "Berkeley CPT page added to watchlist",
-    changeNote: "Sample activity. Review the official source before updating a task.",
-    source: "Berkeley International Office · CPT",
-    context: "Compass can flag a changed page. Use the source and your adviser to determine whether a change affects your plan.",
-  },
-  "J-1": {
-    name: "Your J-1 plan",
-    route: "Work permission · Academic Training",
-    adviser: "the J-1 sponsor listed on your DS-2019 form",
-    tasks: [
-      { id: "j1-sponsor", title: "Ask your J-1 sponsor about work", note: "Ask about Academic Training. Check the sponsor on your DS-2019 form.", date: "2027-01-15" },
-      { id: "j1-documents", title: "Get the documents your sponsor asks for", note: "Follow your sponsor’s list, not an F-1 OPT list.", date: "2027-01-22" },
-    ],
-    changeTitle: "A sponsor information page changed",
-    changeNote: "Check that the page is from the sponsor listed on your DS-2019 form.",
-    source: "Your J-1 sponsor · student information",
-    context: "Academic Training is work permission for J-1 students. It is not F-1 CPT or OPT. Your sponsor is the organization listed on your DS-2019 form. It may not be your school.",
-  },
-};
-
 function Arrow({ diagonal = false }: { diagonal?: boolean }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d={diagonal ? "M6 18 18 6M6 6h12v12" : "M4 12h16m-6-6 6 6-6 6"} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
@@ -132,29 +101,43 @@ function Compass({ small = false }: { small?: boolean }) {
 }
 
 
-function ScreenshotDeck({ screens }: { screens: typeof appScreens }) {
-  const [hovered, setHovered] = useState<string>();
-  const [focused, setFocused] = useState<string>();
-  const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
+function ScreenshotDeck({ screens, selected, onSelect }: {
+  screens: typeof appScreens;
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  const current = screens[selected];
+  const move = (offset: number) => onSelect((selected + offset + screens.length) % screens.length);
 
-  return <div className="prototype-captures"
-    onPointerMove={event => {
-      if (event.pointerType === "touch") return;
-      const { clientX: x, clientY: y } = event;
-      if (pointer.current?.x === x && pointer.current.y === y) return;
-      pointer.current = { x, y };
-      const card = (event.target as Element).closest<HTMLElement>("figure[data-screen]");
-      if (card) setHovered(card.dataset.screen);
-    }}
-    onPointerLeave={() => { pointer.current = undefined; setHovered(undefined); }}
-  >
-    {screens.map(({ image, title, description }) => <figure key={image} data-screen={image} data-expanded={(hovered ?? focused) === image}>
-      <a href={`./compass-${image}.jpg`} target="_blank" rel="noopener noreferrer" aria-label={`Open full ${title} screenshot`}
-        onFocus={() => setFocused(image)} onBlur={() => setFocused(undefined)} draggable={false}>
-        <img src={`./compass-${image}.jpg`} loading="lazy" alt={`Compass app — ${title}`} draggable={false} />
-      </a>
-      <figcaption><strong>{title}</strong><span>{description}</span></figcaption>
-    </figure>)}
+  return <div className="screen-deck" onKeyDown={event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    move(event.key === "ArrowLeft" ? -1 : 1);
+  }}>
+    <div className="screen-stage">
+      <GlassEffect />
+      {screens.map((screen, index) => {
+        const distance = (index - selected + screens.length) % screens.length;
+        const slot = distance > screens.length / 2 ? distance - screens.length : distance;
+        const screenshot = <img src={`./compass-${screen.image}.jpg`} loading="lazy" alt={`Compass app · ${screen.title}`} draggable={false} />;
+        return <figure className="screen-card" data-slot={slot} key={screen.image}>
+          {slot === 0
+            ? <a href={`./compass-${screen.image}.jpg`} target="_blank" rel="noopener noreferrer" aria-label={`Open full ${screen.title} screenshot`}>{screenshot}</a>
+            : <button type="button" aria-label={`Bring ${screen.title} forward`} tabIndex={-1} disabled={slot > 1} onClick={() => onSelect(index)}>{screenshot}</button>}
+        </figure>;
+      })}
+    </div>
+    <div className="screen-caption" aria-live="polite" aria-atomic="true">
+      <strong>{current.title}</strong>
+      <p>{current.description}</p>
+    </div>
+    <div className="screen-deck-controls" role="group" aria-label="View each screenshot">
+      <button type="button" className="deck-previous" aria-label="Previous screenshot" onClick={() => move(-1)}><Arrow /></button>
+      <div className="deck-screen-list">
+        {screens.map((screen, index) => <button key={screen.image} type="button" aria-pressed={selected === index} onClick={() => onSelect(index)}>{screen.title}</button>)}
+      </div>
+      <button type="button" className="deck-next" aria-label="Next screenshot" onClick={() => move(1)}><Arrow /></button>
+    </div>
   </div>;
 }
 
@@ -164,11 +147,13 @@ const presentationParts = [
 
 function ScrollCue({ root }: { root: { current: HTMLDivElement | null } }) {
   const [active, setActive] = useState(0);
+  const [storyCard, setStoryCard] = useState(0);
 
   useEffect(() => {
     const page = root.current;
     if (!page) return;
     const parts = [...page.querySelectorAll<HTMLElement>("[data-presentation-part]")];
+    const cards = [...page.querySelectorAll<HTMLElement>("[data-story-card]")];
     let frame = 0;
 
     function update() {
@@ -176,6 +161,11 @@ function ScrollCue({ root }: { root: { current: HTMLDivElement | null } }) {
       const next = Math.max(0, parts.findLastIndex(part => part.getBoundingClientRect().top <= readingLine));
       page?.setAttribute("data-active-part", presentationParts[next]);
       setActive(next);
+      if (presentationParts[next] === "student-story") {
+        const currentCard = Math.max(0, cards.findLastIndex(card => card.getBoundingClientRect().top <= readingLine));
+        cards.forEach((card, index) => { card.dataset.storyCurrent = String(index === currentCard); });
+        setStoryCard(currentCard);
+      }
     }
 
     function schedule() {
@@ -184,6 +174,12 @@ function ScrollCue({ root }: { root: { current: HTMLDivElement | null } }) {
     }
 
     update();
+    const initialScroll = window.requestAnimationFrame(() => {
+      if (window.scrollY === 0 && window.location.hash) {
+        document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+      }
+      schedule();
+    });
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     const observer = new ResizeObserver(schedule);
@@ -192,15 +188,19 @@ function ScrollCue({ root }: { root: { current: HTMLDivElement | null } }) {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(initialScroll);
       observer.disconnect();
     };
   }, [root]);
 
-  const next = presentationParts[active + 1];
+  const nextStoryCard = presentationParts[active] === "student-story" && storyCard < surveyStory.length - 1;
+  const next = nextStoryCard ? `story-card-${storyCard + 2}` : presentationParts[active + 1];
   if (!next) return null;
 
   return <div className="presentation-glass">
+    <GlassEffect />
     <a className="presentation-cue" href={`#${next}`} onClick={event => {
+      if (nextStoryCard) return;
       const current = document.getElementById(presentationParts[active]);
       if (!current || current.getBoundingClientRect().bottom <= window.innerHeight + 64) return;
       event.preventDefault();
@@ -209,7 +209,7 @@ function ScrollCue({ root }: { root: { current: HTMLDivElement | null } }) {
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
     }}>
-      Scroll down <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      {nextStoryCard ? "Scroll down for the next card" : "Scroll down"} <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </a>
   </div>;
 }
@@ -243,61 +243,34 @@ function MacTravelReminder() {
   </figure>;
 }
 
-function Check() {
-  return <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
 function SurveyStory() {
-  const [index, setIndex] = useState(0);
-  const beat = surveyStory[index];
-
   return <section className="scroll-story" id="student-story" data-presentation-part aria-labelledby="story-title">
-    <header className="story-intro">
-      <h2 className="section-title" id="story-title">One student’s story</h2>
-      <p>A winter trip to China. An internship on the horizon.</p>
-    </header>
-    <div className="story-deck">
-      <div className="story-panel" id="story-panel" aria-live="polite" aria-atomic="true">
-        <article className="story-beat" key={beat.value}>
-          <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
-          <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
-        </article>
-      </div>
-      <div className="story-controls" role="group" aria-label="Story cards">
-        <button type="button" aria-controls="story-panel" disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</button>
-        <span aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</span>
-        <button type="button" aria-controls="story-panel" disabled={index === surveyStory.length - 1} onClick={() => setIndex(index + 1)}>Next card <Arrow /></button>
-      </div>
-    </div>
+    {surveyStory.map((beat, index) => <div className="story-frame" id={`story-card-${index + 1}`} data-story-card key={beat.value}>
+      <header className="story-intro">
+        {index === 0
+          ? <h2 className="section-title" id="story-title">One student’s story</h2>
+          : <p className="eyebrow">One student’s story</p>}
+        {index === 0 && <p>A winter trip to China. An internship on the horizon.</p>}
+      </header>
+      <article className="story-beat">
+        <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
+        <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
+      </article>
+      <p className="story-card-count" aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</p>
+    </div>)}
   </section>;
 }
 
 export default function StudentCompassLanding() {
   const presentation = useRef<HTMLDivElement>(null);
-  const [visa, setVisa] = useState<Visa>("F-1");
-  const [view, setView] = useState<View>("plan");
-  const [focusedPage, setFocusedPage] = useState<"documents" | "plan" | "sources">("plan");
-  const [completed, setCompleted] = useState<string[]>([]);
-  const [dates, setDates] = useState<Record<string, string>>({});
-  const [showContext, setShowContext] = useState<boolean>(false);
+  const [appScreen, setAppScreen] = useState(0);
+  const [setupScreen, setSetupScreen] = useState(0);
   const [flowPhase, setFlowPhase] = useState<FlowPhase>("idle");
   const [flowPaused, setFlowPaused] = useState<boolean>(false);
   const [flowRun, setFlowRun] = useState<number>(0);
   const [evidenceMode, setEvidenceMode] = useState<EvidenceMode>("official");
   const [language, setLanguage] = useState<Language>("en");
   const copy = explanationCopies[language];
-  const example = examples[visa];
-  const done = example.tasks.filter(task => completed.includes(task.id)).length;
-
-  function selectVisa(next: Visa) {
-    setVisa(next);
-    setShowContext(false);
-  }
-
-  function toggleTask(id: string) {
-    setCompleted(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id]);
-  }
-
   function runFlow() {
     setFlowRun(previous => previous + 1);
     setFlowPaused(false);
@@ -319,15 +292,6 @@ export default function StudentCompassLanding() {
     setFlowPaused(false);
     setFlowPhase("idle");
     setFlowRun(previous => previous + 1);
-  }
-
-  function resetDemo() {
-    setVisa("F-1");
-    setView("plan");
-    setFocusedPage("plan");
-    setCompleted([]);
-    setDates({});
-    setShowContext(false);
   }
 
   return <div className="sc-landing" ref={presentation}>
@@ -359,94 +323,24 @@ export default function StudentCompassLanding() {
           <p className="campus-citation"><a href={surveyUrl} target="_blank" rel="noopener noreferrer">(Stop AAPI Hate, 2025)</a></p>
         </section>
         <SurveyStory />
-        <section className="hero prototype-section" id="compass-benefits" data-presentation-part aria-labelledby="hero-title">
+        <section className="section prototype-section" id="compass-benefits" data-presentation-part aria-labelledby="hero-title">
           <div>
             <h2 className="section-title" id="hero-title">Turn a plan into tasks</h2>
-            <p className="section-description">Check off steps, edit sample dates, or see what a watched page changed.</p>
-            <details className="project-details"><summary>What Compass does today</summary><p>The local app tracks page changes, manages tasks and dates, and exports a calendar file. The web demo uses fictional records and prepared explanations. Live translation and native notifications are planned.</p><p><a href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">Explore the source on GitHub</a></p></details>
+            <p className="section-description">See how Compass organizes tasks, documents, and official sources in one workspace.</p>
+          </div>
+          <section className="prototype-gallery" id="compass-app-deck" aria-labelledby="prototype-gallery-title">
+            <h3 id="prototype-gallery-title">Inside the Compass app</h3>
+            <p className="gallery-hint">Select a card or use the arrows to view each screen.</p>
+            <ScreenshotDeck screens={appScreens} selected={appScreen} onSelect={setAppScreen} />
+          </section>
+          <details className="project-details prototype-dates">
+            <summary>Berkeley dates used in the student scenario</summary>
             <dl className="public-dates">
               {academicDates.map(item => <div key={item.date}><dt>{item.label}</dt><dd><time dateTime={item.date}>{item.display}</time></dd></div>)}
             </dl>
             <p className="calendar-source"><a className="text-link" href={academicCalendarUrl} target="_blank" rel="noopener noreferrer">UC Berkeley 2026–27 academic calendar</a></p>
             <p className="task-note">The June 1 internship and reminder dates are part of the student’s sample plan. Ask Berkeley which CPT course and start date fit.</p>
-          </div>
-          <div className="page-showcase">
-            <h3 className="prototype-pages-title">Explore the <strong>prototype</strong> pages</h3>
-            <div className="page-focus-controls">
-              <div className="segments" role="group" aria-label="Explore the prototype pages">
-                <button type="button" aria-pressed={focusedPage === "plan"} aria-controls="compass-demo" onClick={() => { setFocusedPage("plan"); setView("plan"); }}>Tasks</button>
-                <button type="button" aria-pressed={focusedPage === "documents"} aria-controls="compass-documents" onClick={() => setFocusedPage("documents")}>Documents</button>
-                <button type="button" aria-pressed={focusedPage === "sources"} aria-controls="compass-sources" onClick={() => setFocusedPage("sources")}>Sources</button>
-              </div>
-            </div>
-            <div className="page-stage">
-              <section className="demo-shell documents-page" id="compass-documents" aria-labelledby="documents-title" hidden={focusedPage !== "documents"}>
-                <div className="demo-top"><span className="demo-brand"><Compass small /> Compass / documents</span><span className="demo-label">Sample</span></div>
-                <h2 id="documents-title">Travel document records</h2>
-                <p className="demo-subtitle">{example.route}</p>
-                <ul className="document-list">
-                  <li><div><strong>{visa === "F-1" ? "Form I-20" : "Form DS-2019"}</strong><p>{visa === "F-1" ? "Ask Berkeley about the travel signature." : "Check the travel signature with your sponsor."}</p></div><span>Needs review</span></li>
-                  <li><div><strong>Passport</strong><p>Confirm validity before booking travel.</p></div><span>On file</span></li>
-                  <li><div><strong>I-94 record</strong><p>Review your arrival record after re-entry.</p></div><span>On file</span></li>
-                </ul>
-                <details className="document-preview"><summary>View the sample record</summary><div className="document-paper"><h3>{visa === "F-1" ? "Form I-20 review" : "Form DS-2019 review"}</h3><dl><div><dt>Student</dt><dd>Berkeley demo student</dd></div><div><dt>Student’s review date</dt><dd><time dateTime={scenario.travelCheckDate}>{travelDueDate}</time></dd></div><div><dt>Next step</dt><dd>Confirm the travel signature with {example.adviser}.</dd></div></dl></div></details>
-                <div className="demo-bottom"><p>Sample metadata. Personal identifiers and document files are omitted.</p><a className="text-link" href={travelUrl} target="_blank" rel="noopener noreferrer">Berkeley re-entry guidance</a></div>
-              </section>
-              <section className="demo-shell documents-page" id="compass-sources" aria-labelledby="sources-title" hidden={focusedPage !== "sources"}>
-                <div className="demo-top"><span className="demo-brand"><Compass small /> Compass / sources</span><span className="demo-label">Official links</span></div>
-                <h2 id="sources-title">Official sources</h2>
-                <p className="demo-subtitle">References for this Berkeley student scenario.</p>
-                <ul className="document-list">
-                  <li><div><a href={travelUrl} target="_blank" rel="noopener noreferrer"><strong>Travel and re-entry</strong></a><p>Berkeley International Office · travel documents and signatures.</p></div></li>
-                  <li><div><a href={cptUrl} target="_blank" rel="noopener noreferrer"><strong>Curricular Practical Training</strong></a><p>Berkeley International Office · F-1 internship and course guidance.</p></div></li>
-                  <li><div><a href={academicCalendarUrl} target="_blank" rel="noopener noreferrer"><strong>2026–27 academic calendar</strong></a><p>Office of the Registrar · published spring and summer dates.</p></div></li>
-                </ul>
-              </section>
-              <section className="demo-shell plan-page" id="compass-demo" aria-labelledby="demo-title" hidden={focusedPage !== "plan"}>
-            <div className="demo-top"><span className="demo-brand"><Compass small /> Compass / your plan</span><span className="demo-label">Sample demo</span></div>
-            <div className="demo-heading">
-              <div><h2 id="demo-title">{example.name}</h2><p className="demo-subtitle">{example.route}</p></div>
-              <div className="segments" role="group" aria-label="Sample visa type">
-                <button type="button" aria-pressed={visa === "F-1"} onClick={() => selectVisa("F-1")}>F-1</button>
-                <button type="button" aria-pressed={visa === "J-1"} onClick={() => selectVisa("J-1")}>J-1</button>
-              </div>
-            </div>
-            <div className="demo-tabs" role="group" aria-label="Demo view">
-              <button type="button" aria-pressed={view === "plan"} aria-controls="compass-demo-panel" onClick={() => setView("plan")}>My tasks</button>
-              <button type="button" aria-pressed={view === "changes"} aria-controls="compass-demo-panel" onClick={() => setView("changes")}>Page changes</button>
-            </div>
-            <div className="plan-panel" id="compass-demo-panel">
-              {view === "plan" ? <>
-                <div className="plan-intro"><div><h3>Your next steps</h3><p>Check a task when it is done. You can change the dates.</p></div><span className="count">{done} / {example.tasks.length} done</span></div>
-                {example.tasks.map(task => <div className={`task${completed.includes(task.id) ? " completed" : ""}`} key={task.id}>
-                  <input id={`check-${task.id}`} type="checkbox" checked={completed.includes(task.id)} onChange={() => toggleTask(task.id)} />
-                  <div className="task-body"><label className="task-title" htmlFor={`check-${task.id}`}>{task.title}</label><p className="task-note">{task.note}</p>
-                    <div className="date-row"><label htmlFor={`date-${task.id}`}>Example date</label><input id={`date-${task.id}`} type="date" value={dates[task.id] ?? task.date} aria-label={`Example date for ${task.title}`} onChange={event => { const value = event.currentTarget.value; setDates(previous => ({ ...previous, [task.id]: value })); }} /></div>
-                  </div>
-                </div>)}
-                {done === example.tasks.length && <p className="complete-note" role="status">All sample tasks are done. This does not mean you have visa or work approval.</p>}
-              </> : <>
-                <div className="plan-intro"><div><h3>Read the changed page</h3><p>A page change does not always mean a rule changed.</p></div></div>
-                <article className="change-card">
-                  <span className="sample-chip">Example only · not a real update</span>
-                  <h3>{example.changeTitle}</h3><p>{example.changeNote}</p>
-                  <button type="button" className="source-button" aria-expanded={showContext} aria-controls="compass-source-context" onClick={() => setShowContext(previous => !previous)}>{showContext ? "Hide details" : "Show details"} <Arrow diagonal /></button>
-                  {showContext && <div className="source-context" id="compass-source-context"><strong>{example.source}</strong>{example.context}{visa === "F-1" && <p><a href={cptUrl} target="_blank" rel="noopener noreferrer">Open Berkeley’s CPT page</a></p>}<p>This text is an example. It is not a quote from an official page or an AI result.</p></div>}
-                </article>
-                <p className="task-note" style={{ marginTop: 16 }}>In the app, read the official page and check with {example.adviser}.</p>
-              </>}
-            </div>
-            <div className="demo-bottom"><p>{visa === "F-1" ? "Sample reminders. June 1 is a proposed internship start." : "Sample reminders for a J-1 student."}</p><button type="button" className="reset" onClick={resetDemo}>Reset demo</button></div>
-            <p className="sr-only" aria-live="polite">{visa} sample, {view === "plan" ? `${done} of ${example.tasks.length} tasks done` : "page changes view"}</p>
-          </section>
-            </div>
-
-          </div>
-          <section className="prototype-gallery" aria-labelledby="prototype-gallery-title">
-            <h3 id="prototype-gallery-title">Inside the Compass app</h3>
-            <p className="gallery-hint"><span className="gallery-hover-hint">Hover over a screenshot to enlarge it.</span><span className="gallery-open-hint">Open a screenshot for a closer look.</span><Arrow /></p>
-            <ScreenshotDeck screens={appScreens} />
-          </section>
+          </details>
         </section>
         <section className="section setup" id="compass-setup" data-presentation-part aria-labelledby="setup-title">
           <div className="section-header">
@@ -461,7 +355,8 @@ export default function StudentCompassLanding() {
             <section className="setup-screens" aria-labelledby="open-step-title">
               <h3 id="open-step-title">Open the app</h3>
               <p>Follow the four setup screens to choose your language, student profile, connections, and reminders.</p>
-              <ScreenshotDeck screens={setupScreens} />
+              <p className="gallery-hint">Select a card or use the arrows to view each setup step.</p>
+              <ScreenshotDeck screens={setupScreens} selected={setupScreen} onSelect={setSetupScreen} />
             </section>
             <section className="setup-reminder" aria-labelledby="reminder-step-title">
               <h3 id="reminder-step-title">Plan your trip home</h3>
@@ -531,7 +426,7 @@ export default function StudentCompassLanding() {
           <div className="scenario-reminder">
             <p><strong>Travel document check</strong> · Due {travelDueDate}</p>
             <a className="text-link" href="#mac-travel-reminder">See the Mac travel reminder</a>
-            <a className="text-link" href="#compass-demo" onClick={() => { selectVisa("F-1"); setView("plan"); setFocusedPage("plan"); }}>Open sample tasks</a>
+            <a className="text-link" href="#compass-app-deck" onClick={() => setAppScreen(1)}>View the Tasks screen</a>
           </div>
         </>}
       </div>}
