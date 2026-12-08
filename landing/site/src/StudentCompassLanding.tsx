@@ -18,16 +18,18 @@ const flowSteps = [
   { phase: "output", label: "Student review", title: "Review the plan", description: "Preview the reminder and take your question to Berkeley." },
 ] as const satisfies ReadonlyArray<{ phase: AnimatedFlowPhase; label: string; title: string; description: string }>;
 
-type EvidenceMode = "official" | "question-only";
-type Language = "en" | "zh-Hans" | "vi";
+const answerLanguages = [
+  { code: "en", label: "English" },
+  { code: "zh-Hans", label: "中文（简体）" },
+  { code: "vi", label: "Tiếng Việt" },
+] as const;
+type Language = typeof answerLanguages[number]["code"];
 
-const flowMessages: Record<FlowPhase, string> = {
-  idle: "Choose Run demo to follow the student’s plan.",
+const flowMessages: Record<AnimatedFlowPhase, string> = {
   input: "Step 1 of 4 · Reading the student’s question",
   reader: "Step 2 of 4 · The source-checking agent looks up Berkeley guidance",
   explainer: "Step 3 of 4 · The planning agent turns the findings into tasks",
   output: "Step 4 of 4 · Preparing the reminder and advising question",
-  done: "Demo complete. The sample plan is ready.",
 };
 
 const cptUrl = "https://internationaloffice.berkeley.edu/students/employment/cpt";
@@ -273,9 +275,9 @@ export default function StudentCompassLanding() {
   const [flowPhase, setFlowPhase] = useState<FlowPhase>("idle");
   const [flowPaused, setFlowPaused] = useState<boolean>(false);
   const [flowRun, setFlowRun] = useState<number>(0);
-  const [evidenceMode, setEvidenceMode] = useState<EvidenceMode>("official");
   const [language, setLanguage] = useState<Language>("en");
   const copy = explanationCopies[language];
+  const flowRunning = flowPhase !== "idle" && flowPhase !== "done";
   function runFlow() {
     setFlowRun(previous => previous + 1);
     setFlowPaused(false);
@@ -290,13 +292,6 @@ export default function StudentCompassLanding() {
   function showFlowResult() {
     setFlowPaused(false);
     setFlowPhase("done");
-  }
-
-  function selectEvidence(next: EvidenceMode) {
-    setEvidenceMode(next);
-    setFlowPaused(false);
-    setFlowPhase("idle");
-    setFlowRun(previous => previous + 1);
   }
 
   return <div className="sc-landing" ref={presentation}>
@@ -372,68 +367,71 @@ export default function StudentCompassLanding() {
         </section>
       </div>
     <section className="how" id="how-compass" data-presentation-part aria-labelledby="how-title"><div className="container section">
-      <div className="section-header">
-        <div><p className="eyebrow">Interactive student scenario</p><h2 className="section-title" id="how-title">A winter trip. A June internship.</h2></div>
-        <p>Follow a Berkeley F-1 student visiting their parents in China before a proposed June 1, 2027 internship.</p>
-      </div>
+      <p className="eyebrow">Interactive student scenario</p>
+      <h2 className="section-title" id="how-title">A winter trip. A June internship.</h2>
       <div className="case-intake">
         <blockquote>“{scenario.question}”</blockquote>
       </div>
-      <div className="evidence-controls" role="group" aria-label="Sources for the workflow">
-        <button type="button" aria-pressed={evidenceMode === "official"} onClick={() => selectEvidence("official")}>Use Berkeley sources</button>
-        <button type="button" aria-pressed={evidenceMode === "question-only"} onClick={() => selectEvidence("question-only")}>Student question only</button>
-      </div>
-      <div className="language-controls"><label htmlFor="explanation-language">Answer language</label><select id="explanation-language" value={language} onChange={event => setLanguage(event.currentTarget.value as Language)}><option value="en" lang="en">English</option><option value="zh-Hans" lang="zh-Hans">中文（简体）</option><option value="vi" lang="vi">Tiếng Việt</option></select></div>
       <div className="flow-toolbar">
         <p>Simulated agent workflow · 6 seconds.</p>
         <div className="flow-controls">
           <div className="run-demo-callout">
             <span className="run-demo-cue" aria-hidden="true">Start here <Arrow /></span>
-            <button type="button" className="flow-run" onClick={runFlow} disabled={flowPhase !== "idle" && flowPhase !== "done"}>{flowPhase === "done" ? "Run again" : "Run demo"}</button>
+            <button type="button" className="flow-run" onClick={runFlow} disabled={flowRunning}>{flowPhase === "done" ? "Run again" : "Run demo"}</button>
           </div>
-          {flowPhase !== "idle" && flowPhase !== "done" && <>
+          {flowRunning && <>
             <button type="button" className="flow-pause" aria-pressed={flowPaused} onClick={() => setFlowPaused(previous => !previous)}>{flowPaused ? "Continue" : "Pause"}</button>
             <button type="button" className="flow-pause" onClick={() => setFlowPhase(nextFlowPhase[flowPhase])}>Next step</button>
           </>}
           <button type="button" className="flow-instant" onClick={showFlowResult}>Show result without motion</button>
         </div>
       </div>
-      <ol className="system-flow" key={flowRun} data-phase={flowPhase} data-paused={flowPaused} aria-label="Student planning workflow">
-        {flowSteps.map((step, index) => <li className="scenario-step" key={step.phase} data-step={step.phase} data-complete={flowPhase === "done" || flowSteps.findIndex(item => item.phase === flowPhase) > index} aria-current={flowPhase === step.phase ? "step" : undefined}>
-          <article className="flow-node" data-active={flowPhase === step.phase || (step.phase === "output" && flowPhase === "done")}>
-            <span className="number">{step.label}</span><h3>{step.title}</h3>
-            <p>{evidenceMode === "question-only" && step.phase === "reader" ? "Identifies the travel and work questions before the prepared guidance is shown." : evidenceMode === "question-only" && step.phase === "explainer" ? "Separates the document check from the internship authorization check." : step.description}</p>
-            {flowPhase === step.phase && <div className="flow-progress" aria-hidden="true"><span onAnimationEnd={event => advanceFlow(step.phase, event.animationName)} /></div>}
-          </article>
-          {index < flowSteps.length - 1 && <div className="scenario-connector" aria-hidden="true">{flowPhase === step.phase && <span />}</div>}
-        </li>)}
-      </ol>
-      <div className="flow-status" role="status" aria-live="polite">{flowPaused && flowPhase !== "done" ? "Paused · " : ""}{flowMessages[flowPhase]}</div>
-      {flowPhase === "reader" && <div className="agent-evidence">
-        <strong>Evidence the agent will pass to the planner</strong>
-        {evidenceMode === "official" ? <p><a href={travelUrl} target="_blank" rel="noopener noreferrer">Travel and re-entry</a> · <a href={cptUrl} target="_blank" rel="noopener noreferrer">CPT guidance</a> · <a href={academicCalendarUrl} target="_blank" rel="noopener noreferrer">Berkeley academic calendar</a></p> : <p>The run starts with the student’s question. The final answer includes the relevant Berkeley references.</p>}
-      </div>}
-      {flowPhase === "explainer" && <div className="agent-evidence">
-        <strong>Planner’s handoff</strong>
-        <p>{evidenceMode === "official" ? "Separate the December 15 document check from the June 1 target. Ask the adviser about the CPT course and the timing before accepting a start date." : "Prepare two answers for the student: what to check before traveling and what to confirm before starting the internship."}</p>
-      </div>}
-      {flowPhase === "done" && <div className="prepared-result" id="scenario-result" data-answer-only={evidenceMode === "question-only"}>
+      <fieldset className="answer-languages">
+        <legend>Answer language</legend>
+        <div className="answer-language-options">
+          {answerLanguages.map(({ code, label }) => <label key={code}>
+            <input type="radio" name="answer-language" value={code} checked={language === code} onChange={() => setLanguage(code)} />
+            <span lang={code}>{label}</span>
+          </label>)}
+        </div>
+      </fieldset>
+      <section className="agent-dashboard" aria-labelledby="workflow-title">
+        <h3 id="workflow-title">Student planning workflow</h3>
+        <ol className="system-flow" key={flowRun} data-phase={flowPhase} data-paused={flowPaused}>
+          {flowSteps.map((step, index) => <li className="scenario-step" key={step.phase} data-complete={flowPhase === "done" || flowSteps.findIndex(item => item.phase === flowPhase) > index} aria-current={flowPhase === step.phase ? "step" : undefined}>
+            <article className="flow-node">
+              <span className="number">{step.label}</span><h4>{step.title}</h4>
+              <p>{step.description}</p>
+              {flowPhase === step.phase && <div className="flow-progress" aria-hidden="true"><span onAnimationEnd={event => advanceFlow(step.phase, event.animationName)} /></div>}
+            </article>
+            {index < flowSteps.length - 1 && <div className="scenario-connector" aria-hidden="true">{flowPhase === step.phase && <span />}</div>}
+          </li>)}
+        </ol>
+        <div className="flow-status" role="status">{flowRunning && <>{flowPaused ? "Paused · " : ""}{flowMessages[flowPhase]}</>}</div>
+        {flowPhase === "reader" && <div className="agent-evidence">
+          <strong>Evidence the agent will pass to the planner</strong>
+          <p><a href={travelUrl} target="_blank" rel="noopener noreferrer">Travel and re-entry</a> · <a href={cptUrl} target="_blank" rel="noopener noreferrer">CPT guidance</a> · <a href={academicCalendarUrl} target="_blank" rel="noopener noreferrer">Berkeley academic calendar</a></p>
+        </div>}
+        {flowPhase === "explainer" && <div className="agent-evidence">
+          <strong>Planner’s handoff</strong>
+          <p>Separate the December 15 document check from the June 1 target. Ask the adviser about the CPT course and the timing before accepting a start date.</p>
+        </div>}
+      </section>
+      {flowPhase === "done" && <div className="prepared-result" id="scenario-result">
         <article lang={language}>
           <p className="result-label" lang="en">Prepared from Berkeley guidance · {copy.name}</p>
-          <h3>{evidenceMode === "question-only" ? "Answer to the student’s question" : "Travel and CPT plan"}</h3>
+          <h3 lang="en">Travel and CPT plan</h3>
           <ul>
             <li>{copy.travel} <a href={travelUrl} target="_blank" rel="noopener noreferrer" lang="en">Berkeley travel guidance</a></li>
             <li>{copy.work} <a href={cptUrl} target="_blank" rel="noopener noreferrer" lang="en">Berkeley CPT guidance</a></li>
           </ul>
         </article>
-        {evidenceMode === "official" && <>
-          <article><h3>Ask an adviser</h3><p lang={language}>{copy.question}</p><a className="text-link" href={bioAdvisingUrl} target="_blank" rel="noopener noreferrer">Open Berkeley advising</a></article>
-          <div className="scenario-reminder">
-            <p><strong>Travel document check</strong> · Due {travelDueDate}</p>
-            <a className="text-link" href="#mac-travel-reminder">See the Mac travel reminder</a>
-            <a className="text-link" href="#compass-app-deck" onClick={() => setAppScreen(1)}>View the Tasks screen</a>
-          </div>
-        </>}
+        <article><h3>Ask an adviser</h3><p lang={language}>{copy.question}</p><a className="text-link" href={bioAdvisingUrl} target="_blank" rel="noopener noreferrer">Open Berkeley advising</a></article>
+        <div className="scenario-reminder">
+          <p><strong>Travel document check</strong> · Due {travelDueDate}</p>
+          <a className="text-link" href="#mac-travel-reminder">See the Mac travel reminder</a>
+          <a className="text-link" href="#compass-app-deck" onClick={() => setAppScreen(1)}>View the Tasks screen</a>
+        </div>
       </div>}
       <details className="project-details"><summary>What the demo can show</summary><p>The scenario uses sample dates and prewritten translations. The published page simulates the workflow. The local project tracks changes to pages you follow. Review travel questions and CPT timing with Berkeley before acting.</p><p><a href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">View the local project on GitHub</a></p></details>
     </div></section>
@@ -455,9 +453,12 @@ export default function StudentCompassLanding() {
         </div>
       </section>
       <section className="closing" aria-labelledby="closing-title">
-        <h2 id="closing-title">Less time reading,<br /><em>more time studying.</em></h2>
-        <p>See how a trip home and a summer internship become a plan you can follow.</p>
-        <a href="#how-compass">Try the student demo <Arrow /></a>
+        <div className="closing-copy">
+          <h2 id="closing-title">Less time reading,<br /><em>more time studying.</em></h2>
+          <p>See how a trip home and a summer internship become a plan you can follow.</p>
+          <a href="#how-compass">Try the student demo <Arrow /></a>
+        </div>
+        <img className="closing-art" src="./closing-campus-study.jpg" alt="A student studies under a tree as a white pigeon takes flight nearby." loading="lazy" decoding="async" />
       </section>
     </div>
     <div className="container">
