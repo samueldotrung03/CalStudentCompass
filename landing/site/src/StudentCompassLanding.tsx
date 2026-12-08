@@ -458,7 +458,7 @@ export default function StudentCompassLanding() {
         <div className="closing-copy">
           <h2 id="closing-title">Less time reading,<br /><em>more time studying.</em></h2>
           <p>See how a trip home and a summer internship become a plan you can follow.</p>
-          <a href="#how-compass">Try the student demo <Arrow /></a>
+          <a href="app/">Open the app prototype <Arrow /></a>
         </div>
         <img className="closing-art" src="./closing-campus-study.jpg" alt="A student studies under a tree as a white pigeon takes flight nearby." loading="lazy" decoding="async" />
       </section>
