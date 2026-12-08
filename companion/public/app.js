@@ -2421,32 +2421,13 @@ dialog.addEventListener('close', () => {
 });
 
 // ── Opening transition ──────────────────────────────────────────────────────
-// Bright Berkeley campus scene with golden hour lighting and personalized greeting.
+// Berkeley campus artwork and personalized greeting.
 // Runs once on app load; does not block initialization.
 (function initOpeningTransition() {
   const overlay = document.getElementById('opening-overlay');
   if (!overlay) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // Spawn golden sunlight particles for the live-picture effect.
-  if (!prefersReducedMotion) {
-    const particleCount = 12;
-    for (let i = 0; i < particleCount; i++) {
-      const particle = document.createElement('span');
-      particle.className = 'particle';
-      const size = 4 + Math.random() * 8;
-      particle.style.cssText = `
-        width: ${size}px;
-        height: ${size}px;
-        left: ${Math.random() * 100}%;
-        bottom: ${-10 - Math.random() * 20}%;
-        animation-duration: ${5 + Math.random() * 6}s;
-        animation-delay: ${Math.random() * 4}s;
-      `;
-      overlay.appendChild(particle);
-    }
-  }
 
   // Update the greeting once workspace data is available.
   function updateGreeting() {
@@ -2471,8 +2452,8 @@ dialog.addEventListener('close', () => {
 
   // Update greeting when data arrives, then dismiss after a hold period.
   updateGreeting();
-  const holdMs = prefersReducedMotion ? 800 : 2800;
-  const timer = setTimeout(dismissOverlay, holdMs);
+  const holdMs = prefersReducedMotion ? 800 : 4300;
+  setTimeout(dismissOverlay, holdMs);
 
   // If data loads before the timer fires, refresh the greeting with the real name.
   const observer = new MutationObserver(() => {

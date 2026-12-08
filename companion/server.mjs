@@ -750,7 +750,7 @@ export async function createApp(options = {}) {
         const connectorId = choice(body.connectorId, ['googleCalendar', 'gmail'], 'connector ID');
         return send(res, 200, disconnectGoogle(connectorId));
       }
-      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/locales.mjs': ['locales.mjs', 'text/javascript; charset=utf-8'], '/provider-icons.mjs': ['provider-icons.mjs', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/geist-latin-variable.woff2': ['geist-latin-variable.woff2', 'font/woff2'], '/Geist-OFL.txt': ['Geist-OFL.txt', 'text/plain; charset=utf-8'] };
+      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/locales.mjs': ['locales.mjs', 'text/javascript; charset=utf-8'], '/provider-icons.mjs': ['provider-icons.mjs', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/geist-latin-variable.woff2': ['geist-latin-variable.woff2', 'font/woff2'], '/Geist-OFL.txt': ['Geist-OFL.txt', 'text/plain; charset=utf-8'], '/berkeley-campus-sketch.jpg': ['berkeley-campus-sketch.jpg', 'image/jpeg'] };
       if (Object.hasOwn(assets, path) && (method === 'GET' || method === 'HEAD')) {
         // Do not expose the locale module through URL-normalized dot-path aliases.
         if (path === '/locales.mjs' && req.url.split('?')[0] !== path) throw new RequestError(404, 'Route not found.');

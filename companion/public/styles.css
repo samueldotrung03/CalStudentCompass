@@ -566,136 +566,68 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
   z-index: 300;
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-direction: column;
+  padding-inline: clamp(24px, 9vw, 160px);
   overflow: hidden;
-  background: #4A8BC2;
+  background: #f6e7cc;
 }
 .opening-overlay[hidden] { display: none; }
 
-/* Golden hour sky base: bright Berkeley afternoon */
 .opening-overlay .scene-bg {
   position: absolute;
-  inset: -40px;
-  background:
-    radial-gradient(ellipse 120% 80% at 75% 15%, rgba(255, 244, 200, 0.5) 0%, transparent 55%),
-    radial-gradient(ellipse 100% 90% at 25% 30%, rgba(135, 206, 235, 0.25) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 60% at 50% 80%, rgba(120, 190, 90, 0.15) 0%, transparent 60%),
-    linear-gradient(175deg, #5BA3D9 0%, #78BDE6 20%, #A8D4F0 40%, #E8D8A0 65%, #D4B870 80%, #90B860 100%);
-  animation: scene-zoom 6s ease-in-out forwards;
-  will-change: transform;
-}
-@keyframes scene-zoom {
-  0% { transform: scale(1.08); }
-  100% { transform: scale(1.0); }
-}
-
-/* Parallax campus layers */
-.opening-overlay .scene-layer {
-  position: absolute;
   inset: 0;
-  will-change: transform, opacity;
+  background-image: linear-gradient(90deg, #fff5e0d9, #fff5e064 46%, transparent 74%), url("./berkeley-campus-sketch.jpg");
+  background-position: center, center 44%;
+  background-size: cover;
+  animation: opening-campus-drift 4.9s ease-out both;
 }
-.opening-overlay .scene-layer--sky {
-  background:
-    radial-gradient(ellipse 140% 60% at 70% 10%, rgba(255, 250, 220, 0.45) 0%, transparent 65%),
-    radial-gradient(ellipse 60% 40% at 20% 15%, rgba(180, 220, 250, 0.2) 0%, transparent 55%),
-    radial-gradient(ellipse 40% 30% at 85% 25%, rgba(255, 240, 200, 0.25) 0%, transparent 50%);
-  animation: layer-drift-sky 8s ease-in-out infinite alternate;
-}
-@keyframes layer-drift-sky {
-  0% { transform: translateX(0) translateY(0); }
-  100% { transform: translateX(6px) translateY(-3px); }
+@keyframes opening-campus-drift {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
 }
 
-/* SVG campus scene container */
-.opening-overlay .scene-svg {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 65%;
-  opacity: 0;
-  animation: layer-rise 2s var(--ease-out) 0.3s forwards;
-}
-@keyframes layer-rise {
-  0% { opacity: 0; transform: translateY(20px); }
-  100% { opacity: 0.9; transform: translateY(0); }
-}
-
-/* Warm golden light particles */
-.opening-overlay .particle {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 230, 150, 0.7) 0%, rgba(255, 220, 120, 0) 70%);
-  pointer-events: none;
-  animation: particle-float linear infinite;
-  will-change: transform, opacity;
-}
-@keyframes particle-float {
-  0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
-  15% { opacity: 0.8; }
-  85% { opacity: 0.5; }
-  100% { transform: translateY(-100vh) translateX(30px) scale(0.5); opacity: 0; }
-}
-
-/* Soft warm vignette: lighter, golden hour feel */
-.opening-overlay .vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 80% 75% at 50% 45%, transparent 40%, rgba(60, 40, 20, 0.25) 100%);
-  pointer-events: none;
-}
-
-/* Greeting text */
 .opening-overlay .greeting {
   position: relative;
-  z-index: 2;
-  text-align: center;
-  color: #FFFFFF;
-  opacity: 0;
-  transform: translateY(12px);
-  animation: greeting-in 0.8s var(--ease-out) 0.8s forwards;
+  max-width: min(100%, 38rem);
+  animation: greeting-in 0.8s var(--ease-out) 0.55s both;
 }
 @keyframes greeting-in {
-  0% { opacity: 0; transform: translateY(12px); }
-  100% { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .opening-overlay .greeting-text {
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-snug);
-  text-shadow: 0 2px 12px rgba(40, 60, 80, 0.35), 0 1px 3px rgba(0, 0, 0, 0.15);
+  color: #302015;
+  font: 500 clamp(2.5rem, 6.4vw, 6rem)/1.05 Georgia, serif;
+  letter-spacing: -.045em;
 }
 .opening-overlay .greeting-sub {
-  margin-top: var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: #65472f;
   font-size: var(--text-sm);
-  color: rgba(255, 255, 255, 0.75);
   letter-spacing: var(--tracking-caps);
-  font-weight: var(--weight-regular);
   text-transform: uppercase;
-  text-shadow: 0 1px 6px rgba(40, 60, 80, 0.2);
 }
 
-/* Fade-out of entire overlay */
 .opening-overlay.fade-out {
   animation: overlay-fade-out 0.6s var(--ease-in) forwards;
+  pointer-events: none;
 }
 @keyframes overlay-fade-out {
-  0% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
 }
 
-/* Reduced motion: skip animations, show a brief static overlay */
+@media (max-width: 600px) {
+  .opening-overlay { align-items: flex-start; }
+  .opening-overlay .scene-bg {
+    background-image: linear-gradient(180deg, #fff5e0eb 5%, #fff5e030 65%, transparent), url("./berkeley-campus-sketch.jpg");
+    background-position: center, 68% center;
+  }
+  .opening-overlay .greeting { margin-top: 18vh; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .opening-overlay .scene-bg,
-  .opening-overlay .scene-layer--sky,
-  .opening-overlay .scene-svg,
-  .opening-overlay .particle { animation: none !important; }
-  .opening-overlay .scene-bg { transform: none; }
-  .opening-overlay .scene-svg { opacity: 0.9; }
-  .opening-overlay .greeting { animation: none; opacity: 1; transform: none; }
+  .opening-overlay .greeting { animation: none; }
   .opening-overlay.fade-out { animation-duration: 0.15s; }
 }
 
