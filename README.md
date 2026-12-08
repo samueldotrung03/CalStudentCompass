@@ -2,7 +2,7 @@
 
 Cal Student Compass is a local-first tool for international students who want to see what changed, find the official source, and keep track of what they need to check with an adviser. The prototype starts with UC Berkeley and supports separate F-1 and J-1 sample profiles for topics such as CPT, OPT, and Academic Training.
 
-- **[Open the live landing page](https://cal-student-compass.samueldo.chatgpt.site/)** for the student scenario, prototype gallery, and desktop setup. Its source is in [landing/site](landing/site).
+- **[Open the live landing page](https://samueldotrung03.github.io/CalStudentCompass/)** for the student scenario, prototype gallery, and desktop setup, or go straight to the **[app prototype](https://samueldotrung03.github.io/CalStudentCompass/app/)** with sample data. Its source is in [landing/site](landing/site) and [landing/prototype](landing/prototype); every push to `main` redeploys it to GitHub Pages.
 - **[Run the companion](#run-the-companion)** to try fictional student profiles, document records, follow-up tasks, and calendar export.
 - **[Connect the optional page monitor](#connect-the-page-monitor)** to check configured public sources and review observed text changes.
 
