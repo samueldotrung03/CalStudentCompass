@@ -1,0 +1,1615 @@
+{
+  "savedAt": "2026-12-08T09:03:39.752Z",
+  "bootstrap": {
+    "profiles": [
+      {
+        "id": "139eeeae-28e9-481a-a480-06520622e79f",
+        "name": "Samuel",
+        "visaType": "F-1",
+        "campus": "UC Berkeley",
+        "sponsor": "",
+        "programEndDate": "",
+        "eadEndDate": "",
+        "dsoRecommendationDate": "",
+        "isDemo": false
+      },
+      {
+        "id": "demo-profile-f1",
+        "name": "DEMO — Fictional F-1 Student",
+        "visaType": "F-1",
+        "campus": "UC Berkeley",
+        "sponsor": "DEMO — Fictional sponsor",
+        "programEndDate": "",
+        "eadEndDate": "",
+        "dsoRecommendationDate": "",
+        "isDemo": true
+      },
+      {
+        "id": "demo-profile-j1",
+        "name": "DEMO — Fictional J-1 Student",
+        "visaType": "J-1",
+        "campus": "UC Berkeley",
+        "sponsor": "DEMO — Fictional sponsor",
+        "programEndDate": "",
+        "eadEndDate": "",
+        "dsoRecommendationDate": "",
+        "isDemo": true
+      },
+      {
+        "id": "demo-profile-cpt",
+        "name": "DEMO — CPT Summer 2027 Sample",
+        "visaType": "F-1",
+        "campus": "UC Berkeley",
+        "sponsor": "DEMO — Fictional CPT sponsor",
+        "programEndDate": "2027-08-15",
+        "eadEndDate": "",
+        "dsoRecommendationDate": "",
+        "isDemo": true
+      }
+    ],
+    "deadlines": [
+      {
+        "id": "demo-deadline-f1",
+        "profileId": "demo-profile-f1",
+        "title": "DEMO — Review your personal document checklist",
+        "dueDate": "2026-12-15",
+        "kind": "personal",
+        "status": "pending",
+        "sourceId": null,
+        "note": "Fictional illustration. This relative date is not an immigration deadline or a legal rule.",
+        "isDemo": true
+      },
+      {
+        "id": "demo-deadline-j1",
+        "profileId": "demo-profile-j1",
+        "title": "DEMO — Review your personal document checklist",
+        "dueDate": "2026-12-22",
+        "kind": "personal",
+        "status": "pending",
+        "sourceId": null,
+        "note": "Fictional illustration. This relative date is not an immigration deadline or a legal rule.",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-deadline-cpt-apply",
+        "title": "DEMO — Apply for CPT authorization",
+        "dueDate": "2027-02-06",
+        "kind": "school",
+        "status": "pending",
+        "sourceId": null,
+        "note": "DEMO — Submit CPT application at least 60 days before employment start date. Requires job offer letter and DSO recommendation.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-deadline-cpt-offer",
+        "title": "DEMO — Submit job offer to DSO",
+        "dueDate": "2027-01-22",
+        "kind": "school",
+        "status": "pending",
+        "sourceId": null,
+        "note": "DEMO — Provide job offer letter to DSO with CPT request. Letter must include position, dates, and location.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-deadline-cpt-receive",
+        "title": "DEMO — Receive CPT I-20",
+        "dueDate": "2027-01-07",
+        "kind": "school",
+        "status": "pending",
+        "sourceId": null,
+        "note": "DEMO — Receive updated I-20 with CPT authorization from DSO. Do not begin work until you have this document.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-deadline-cpt-check",
+        "title": "DEMO — Check CPT start/end dates",
+        "dueDate": "2026-12-22",
+        "kind": "personal",
+        "status": "pending",
+        "sourceId": null,
+        "note": "DEMO — Verify CPT dates on I-20 match your job offer dates. Contact DSO if dates are incorrect.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-deadline-cpt-enrollment",
+        "title": "DEMO — Maintain full-time enrollment",
+        "dueDate": "2027-03-08",
+        "kind": "school",
+        "status": "pending",
+        "sourceId": null,
+        "note": "DEMO — F-1 students must maintain full-time enrollment while on CPT. Check registration requirements with your academic advisor.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      }
+    ],
+    "documents": [
+      {
+        "id": "demo-document-f1-i20",
+        "profileId": "demo-profile-f1",
+        "type": "i20",
+        "status": "needs_review",
+        "expiresOn": "",
+        "reviewOn": "2026-12-15",
+        "note": "DEMO — Fictional metadata only; no document or identifier is stored. These illustrative dates are personal planning examples, not legal deadlines or rules.",
+        "isDemo": true
+      },
+      {
+        "id": "demo-document-f1-passport",
+        "profileId": "demo-profile-f1",
+        "type": "passport",
+        "status": "on_file",
+        "expiresOn": "2027-06-06",
+        "reviewOn": "2026-12-15",
+        "note": "DEMO — Fictional metadata only; no document or identifier is stored. These illustrative dates are personal planning examples, not legal deadlines or rules.",
+        "isDemo": true
+      },
+      {
+        "id": "demo-document-j1-ds2019",
+        "profileId": "demo-profile-j1",
+        "type": "ds2019",
+        "status": "needs_review",
+        "expiresOn": "",
+        "reviewOn": "2026-12-22",
+        "note": "DEMO — Fictional metadata only; no document or identifier is stored. These illustrative dates are personal planning examples, not legal deadlines or rules.",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-document-cpt-i20",
+        "type": "i20",
+        "status": "needs_review",
+        "expiresOn": "",
+        "reviewOn": "2027-01-07",
+        "note": "DEMO — CPT I-20 requires DSO recommendation. Submit job offer to DSO before requesting CPT authorization.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-document-cpt-job-offer",
+        "type": "job_offer",
+        "status": "not_started",
+        "expiresOn": "",
+        "reviewOn": "",
+        "note": "DEMO — Job offer letter from employer. Must include position, start/end dates, and location. Submit to DSO for CPT recommendation.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-document-cpt-authorization",
+        "type": "cpt_authorization",
+        "status": "not_started",
+        "expiresOn": "2027-08-15",
+        "reviewOn": "2027-02-06",
+        "note": "DEMO — CPT authorization page in I-20. Issued by DSO after approval. Check start/end dates match job offer.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-document-cpt-passport",
+        "type": "passport",
+        "status": "on_file",
+        "expiresOn": "2027-12-08",
+        "reviewOn": "2027-06-06",
+        "note": "DEMO — Passport must be valid for at least 6 months into the future.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      },
+      {
+        "profileId": "demo-profile-cpt",
+        "id": "demo-document-cpt-i94",
+        "type": "i94",
+        "status": "on_file",
+        "expiresOn": "",
+        "reviewOn": "2027-03-08",
+        "note": "DEMO — I-94 record. Check at https://i94.cbp.dhs.gov for current admission record.\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us",
+        "isDemo": true
+      }
+    ],
+    "sources": [
+      {
+        "id": "berkeley-f1-cpt",
+        "title": "Berkeley International Office: F-1 Curricular Practical Training (CPT)",
+        "url": "https://internationaloffice.berkeley.edu/students/employment/cpt",
+        "authority": "campus",
+        "agency": "UC Berkeley, Berkeley International Office",
+        "campus": "UC Berkeley",
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "cpt",
+          "school-request",
+          "authorization-review"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Berkeley-specific CPT guidance and request process; confirm individual dates and current procedures with the Berkeley designated school official (DSO). If campus guidance, agency material or court documents appear inconsistent, ask the DSO and qualified immigration counsel to assess current applicability; do not resolve conflicts by publication date alone. No specific court action or legal effect is asserted here. This catalog is not legal advice.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "berkeley-f1-opt",
+        "title": "Berkeley International Office: F-1 Optional Practical Training (OPT)",
+        "url": "https://internationaloffice.berkeley.edu/students/employment/opt",
+        "authority": "campus",
+        "agency": "UC Berkeley, Berkeley International Office",
+        "campus": "UC Berkeley",
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "opt",
+          "dso-recommendation",
+          "filing-planning",
+          "ead-review"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Berkeley-specific OPT request, application and follow-up guidance. Use the Berkeley DSO for school dates and current USCIS sources for federal filing information; a school recommendation is distinct from a USCIS decision. Reminder dates require individual confirmation, not calculation from this catalog.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "berkeley-f1-stem-opt",
+        "title": "Berkeley International Office: F-1 STEM OPT Extension",
+        "url": "https://internationaloffice.berkeley.edu/students/employment/stemopt",
+        "authority": "campus",
+        "agency": "UC Berkeley, Berkeley International Office",
+        "campus": "UC Berkeley",
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "stem-opt",
+          "school-request",
+          "reporting",
+          "training-plan-evaluation"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. URL discovered through the Berkeley OPT page and then fetched. Berkeley-specific STEM OPT request and follow-up guidance; confirm applicable dates and reporting procedures with the Berkeley DSO and current federal sources. No extension eligibility or continued employment is promised.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "berkeley-j1-academic-training",
+        "title": "Berkeley International Office: J-1 Academic Training",
+        "url": "https://internationaloffice.berkeley.edu/students/employment/at",
+        "authority": "campus",
+        "agency": "UC Berkeley, Berkeley International Office",
+        "campus": "UC Berkeley",
+        "visaTypes": [
+          "J-1"
+        ],
+        "topics": [
+          "college-university-students",
+          "academic-training",
+          "sponsor-authorization",
+          "reporting",
+          "training-end-review"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Scope is J-1 college/university students, not other exchange visitor categories. Academic Training uses the actual J-1 program sponsor's authorization process, distinct from F-1 DSO recommendations or OPT. Berkeley procedures apply to Berkeley-sponsored students; students with another sponsor should confirm dates and requirements with that sponsor.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "uscis-f1-opt",
+        "title": "USCIS: Optional Practical Training (OPT) for F-1 Students",
+        "url": "https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-opt-for-f-1-students",
+        "authority": "federal",
+        "agency": "U.S. Citizenship and Immigration Services (USCIS), Department of Homeland Security",
+        "campus": null,
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "opt",
+          "dso-recommendation",
+          "filing-planning",
+          "ead-review"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Official F-1 OPT overview with application and DSO recommendation topics. Confirm current filing information against the live official source and review individual dates with the DSO. This entry does not establish eligibility, approval or permission to work.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "uscis-f1-stem-opt",
+        "title": "USCIS: Optional Practical Training Extension for STEM Students (STEM OPT)",
+        "url": "https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-extension-for-stem-students-stem-opt",
+        "authority": "federal",
+        "agency": "U.S. Citizenship and Immigration Services (USCIS), Department of Homeland Security",
+        "campus": null,
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "stem-opt",
+          "extension-planning",
+          "filing-planning",
+          "reporting"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Official F-1 STEM OPT application and reporting guidance. Any extension or renewal planning reminder requires DSO-confirmed dates and review of current USCIS information; it is not a promise of eligibility, approval or continued employment.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "uscis-policy-manual-practical-training",
+        "title": "USCIS Policy Manual: Volume 2, Part F, Chapter 5 — Practical Training",
+        "url": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+        "authority": "federal",
+        "agency": "U.S. Citizenship and Immigration Services (USCIS), Department of Homeland Security",
+        "campus": null,
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "cpt",
+          "opt",
+          "stem-opt",
+          "policy-guidance",
+          "conflict-review"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Catalog scope is the chapter's F-1 practical-training material; other visa categories discussed there are outside this entry's scope. If an agency page, regulation or court document differs, obtain current applicability review from the DSO and qualified immigration counsel rather than treating this catalog as a legal determination. No specific litigation outcome is asserted.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "dhs-study-in-states-stem-opt-hub",
+        "title": "DHS Study in the States: STEM OPT Hub",
+        "url": "https://studyinthestates.dhs.gov/stem-opt-hub",
+        "authority": "federal",
+        "agency": "Student and Exchange Visitor Program (SEVP), U.S. Immigration and Customs Enforcement, Department of Homeland Security",
+        "campus": null,
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "stem-opt",
+          "student-resources",
+          "dso-coordination",
+          "training-plan"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. Official resource hub linked from USCIS and Berkeley STEM OPT guidance, with separate student, school and employer resources. This entry catalogs the guidance hub, not its site's blog. Confirm individual requirements and dates with the DSO and current official pages.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "dhs-study-in-states-stem-opt-reporting",
+        "title": "DHS Study in the States: Students — STEM OPT Reporting Requirements",
+        "url": "https://studyinthestates.dhs.gov/stem-opt-hub/students-stem-opt-reporting-requirements",
+        "authority": "federal",
+        "agency": "Student and Exchange Visitor Program (SEVP), U.S. Immigration and Customs Enforcement, Department of Homeland Security",
+        "campus": null,
+        "visaTypes": [
+          "F-1"
+        ],
+        "topics": [
+          "stem-opt",
+          "reporting",
+          "sevis-validation",
+          "training-plan-evaluation",
+          "employment-changes"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. URL followed from the live STEM OPT Hub. The guidance covers student validation, evaluations and training or employment changes. Obtain actual reporting and evaluation dates from the DSO using current official guidance; no recurring interval or deadline is encoded in this catalog.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "state-j1-college-university-students",
+        "title": "U.S. Department of State BridgeUSA: College and University Student Program",
+        "url": "https://j1visa.state.gov/programs/college-and-university-student",
+        "authority": "federal",
+        "agency": "U.S. Department of State, Bureau of Educational and Cultural Affairs, BridgeUSA",
+        "campus": null,
+        "visaTypes": [
+          "J-1"
+        ],
+        "topics": [
+          "college-university-students",
+          "exchange-program",
+          "program-sponsor"
+        ],
+        "verifiedAt": null,
+        "verificationStatus": "needs_review",
+        "notes": "Official URL and program title were independently located in official-domain web search results, but the direct content fetch returned HTTP 503 Service Temporarily Unavailable. Page content could not be checked; search snippets are not content verification or legal review. Scope is limited to the J-1 college/university student category. Ask the actual program sponsor to confirm current procedures and dates; sponsor authorization is distinct from an F-1 DSO recommendation.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "federal-register-document-search",
+        "title": "Federal Register: Document Search for Student and Exchange Visitor Topics",
+        "url": "https://www.federalregister.gov/documents/search",
+        "authority": "federal",
+        "agency": "Office of the Federal Register, National Archives and Records Administration; U.S. Government Publishing Office",
+        "campus": null,
+        "visaTypes": [
+          "F-1",
+          "J-1"
+        ],
+        "topics": [
+          "rulemaking-monitoring",
+          "practical-training",
+          "student-exchange-visitors",
+          "proposed-vs-final",
+          "conflict-review"
+        ],
+        "verifiedAt": null,
+        "verificationStatus": "needs_review",
+        "notes": "The official document-search URL was independently located in web search results. Direct fetch redirected to unblock.federalregister.gov and its automated-access restriction/CAPTCHA page; search-page content and results could not be checked. This is an unfiltered manual search entry point, not an invented feed or a verified topic-specific result set. Search for practical training and college/university exchange visitor student topics, then check the issuing agency, document type and current applicability. Proposed rules are not operative merely because they are published; publication alone does not establish an item's present legal effect. Have an adviser and qualified counsel assess agency/court conflicts. No specific rule or court outcome is asserted.",
+        "kind": "register",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      },
+      {
+        "id": "uc-system-passports-visas",
+        "title": "University of California Admissions: Passports and Visas",
+        "url": "https://admission.universityofcalifornia.edu/admission-requirements/international-applicants/passports-visas/",
+        "authority": "system",
+        "agency": "University of California, Undergraduate Admissions",
+        "campus": "University of California",
+        "visaTypes": [
+          "F-1",
+          "J-1"
+        ],
+        "topics": [
+          "passports",
+          "visas",
+          "international-admissions",
+          "campus-referral"
+        ],
+        "verifiedAt": "2026-12-04T19:39:24-08:00",
+        "verificationStatus": "verified",
+        "notes": "Verified means link and page content checked, not legal accuracy reviewed. General UC system admissions and visa entry point, not employment guidance or a shared processing policy. It does not establish identical forms, procedures or timelines across UC campuses. Campus-specific catalog coverage is limited to UC Berkeley; consult the attending campus and actual J-1 sponsor as applicable before adding other UC campus procedures.",
+        "kind": "guidance",
+        "monitoring": {
+          "status": "pending",
+          "lastCheckedAt": null,
+          "error": null
+        }
+      }
+    ],
+    "templates": [
+      {
+        "id": "f1-cpt-school-request-planning",
+        "title": "Confirm the Berkeley CPT school-request date",
+        "visaType": "F-1",
+        "kind": "school",
+        "description": "Ask the Berkeley DSO and academic adviser to confirm the appropriate CPT request-submission date using current Berkeley guidance and your proposed training plans. Enter only the date they confirm. This is a manual planning reminder, not an eligibility assessment or a calculated deadline.",
+        "sourceId": "berkeley-f1-cpt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-cpt-authorization-review",
+        "title": "Schedule a CPT authorization-document check",
+        "visaType": "F-1",
+        "kind": "school",
+        "description": "Obtain a review date from the Berkeley DSO to check your specific CPT authorization documents and the training dates shown on them against your proposed plans. Enter the DSO-confirmed review date manually and ask the DSO about discrepancies. This reminder does not declare that you may begin or continue employment.",
+        "sourceId": "berkeley-f1-cpt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-opt-dso-recommendation-planning",
+        "title": "Confirm the OPT DSO recommendation planning date",
+        "visaType": "F-1",
+        "kind": "school",
+        "description": "Obtain the OPT school-request and recommendation planning dates from the Berkeley DSO using current Berkeley guidance and your individual academic completion information. Manually select the adviser-confirmed date for this reminder. A school recommendation reminder is not a USCIS approval or a filing submission.",
+        "sourceId": "berkeley-f1-opt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-opt-federal-filing-planning",
+        "title": "Confirm an OPT filing-planning date",
+        "visaType": "F-1",
+        "kind": "federal",
+        "description": "Ask your DSO to help confirm the filing dates relevant to your case from the current USCIS OPT page and your recommendation documents. Obtain a confirmed filing-planning date before manually setting this reminder. Do not derive a date from an assumed calendar offset; this reminder neither submits an application nor determines eligibility.",
+        "sourceId": "uscis-f1-opt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-ead-expiration-review",
+        "title": "Review the EAD expiration date and next-step planning",
+        "visaType": "F-1",
+        "kind": "personal",
+        "description": "Obtain the expiration date from your own EAD and ask the Berkeley DSO to confirm a personal review date for discussing next steps using current official guidance. Enter that adviser-confirmed review date manually. Do not assume renewal, extension availability or continued employment from the reminder or the card date alone.",
+        "sourceId": "berkeley-f1-opt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-stem-opt-extension-planning",
+        "title": "Confirm a STEM OPT extension-planning date",
+        "visaType": "F-1",
+        "kind": "federal",
+        "description": "Obtain a DSO-confirmed planning date for reviewing whether a STEM OPT extension application is relevant to your circumstances, using your own EAD and the current USCIS STEM OPT source. Manually record the confirmed date and separately confirm any school or federal filing dates. This reminder does not promise renewal, extension eligibility or permission to work while an application is pending.",
+        "sourceId": "uscis-f1-stem-opt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-stem-opt-reporting-check-in",
+        "title": "Confirm the next STEM OPT reporting check-in date",
+        "visaType": "F-1",
+        "kind": "federal",
+        "description": "Ask your DSO to provide the next applicable STEM OPT validation or reporting date and confirm the submission process using current DHS guidance and your individual record. Enter only that confirmed date manually. Ask about reporting dates for any personal or employment changes rather than treating this reminder as a complete reporting schedule.",
+        "sourceId": "dhs-study-in-states-stem-opt-reporting",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "f1-stem-opt-training-evaluation-review",
+        "title": "Confirm a STEM OPT training-evaluation date",
+        "visaType": "F-1",
+        "kind": "school",
+        "description": "Obtain the applicable training-plan evaluation date from the Berkeley DSO using current Berkeley STEM OPT guidance and your training record. Confirm any employer coordination and submission steps, then enter the confirmed date manually. Do not calculate a recurring interval or assume the same evaluation date applies after a training change.",
+        "sourceId": "berkeley-f1-stem-opt",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "j1-academic-training-sponsor-request",
+        "title": "Confirm the J-1 sponsor's Academic Training request date",
+        "visaType": "J-1",
+        "kind": "school",
+        "description": "For the J-1 college/university student category, obtain the Academic Training request date from the actual program sponsor identified on your exchange documents. Use Berkeley procedures only if Berkeley is your sponsor. Enter the sponsor-confirmed date manually; this is sponsor authorization planning, not an F-1 DSO recommendation, OPT filing or authorization to work.",
+        "sourceId": "berkeley-j1-academic-training",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "j1-academic-training-authorization-end-review",
+        "title": "Confirm an Academic Training authorization-end review date",
+        "visaType": "J-1",
+        "kind": "personal",
+        "description": "Ask your actual J-1 college/university student program sponsor to confirm the training authorization end date in your individual documents and provide a date to review next steps. Enter that sponsor-confirmed review date manually. Do not infer permission to continue training, an extension or a departure date from this reminder; sponsor review is distinct from the F-1 OPT process.",
+        "sourceId": "berkeley-j1-academic-training",
+        "requiresConfirmation": true
+      },
+      {
+        "id": "j1-academic-training-reporting-review",
+        "title": "Confirm an Academic Training reporting or evaluation date",
+        "visaType": "J-1",
+        "kind": "school",
+        "description": "Obtain the relevant reporting or final-evaluation date and submission instructions from your actual J-1 college/university student program sponsor. Berkeley-sponsored students should confirm against current Berkeley Academic Training guidance; other sponsors may use different procedures. Manually enter the sponsor-confirmed date and ask about changes or early completion, without applying F-1 OPT reporting schedules.",
+        "sourceId": "berkeley-j1-academic-training",
+        "requiresConfirmation": true
+      }
+    ],
+    "updates": [
+      {
+        "id": "demo-page-change",
+        "sourceId": "berkeley-f1-cpt",
+        "title": "DEMO — Simulated public-page change",
+        "summary": "Fictional demonstration; no page was fetched. Observed page change only; not a determination of effective law.",
+        "before": "DEMO: Earlier illustrative page wording.",
+        "after": "DEMO: Revised illustrative page wording.",
+        "detectedAt": "2026-12-08T09:03:39.723Z",
+        "status": "unreviewed",
+        "policyType": "unclassified",
+        "isDemo": true
+      }
+    ],
+    "advisorKnowledge": {
+      "checkedOn": "2026-12-04",
+      "sources": [
+        {
+          "id": "S01",
+          "title": "Students and the Form I-20",
+          "url": "https://studyinthestates.dhs.gov/students/prepare/students-and-the-form-i-20",
+          "agency": "DHS/SEVP",
+          "checkedOn": "2026-12-04",
+          "excerpt": "You and your DSO must both sign the Form I-20.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S02",
+          "title": "7.4.1 Exchange Visitors (J-1)",
+          "url": "https://www.uscis.gov/i-9-central/form-i-9-resources/handbook-for-employers-m-274/70-evidence-of-employment-authorization-for-certain-categories/74-exchange-visitors-and-students/741-exchange-visitors-j-1",
+          "agency": "USCIS/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "For J-1 students, the responsible officer prepares additional informal documentation (a letter) that verifies employment authorization.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S04",
+          "title": "Travel",
+          "url": "https://www.ice.gov/sevis/travel",
+          "agency": "ICE/SEVP/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "You can stay in the United States on an expired F-1 visa as long as you maintain your student status.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S05",
+          "title": "Arrival/Departure Forms: I-94",
+          "url": "https://www.cbp.gov/travel/international-visitors/i-94",
+          "agency": "CBP/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Those who need to prove their legal-visitor status—to employers, schools/universities or government agencies—can access their CBP arrival/departure record information online.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S06",
+          "title": "Traveling as an F or M Student",
+          "url": "https://studyinthestates.dhs.gov/students/study/traveling-as-an-f-or-m-student",
+          "agency": "DHS/SEVP",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Before you travel abroad, it is important to check in with your DSO.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S08",
+          "title": "7.4.2 F-1 and M-1 Nonimmigrant Students",
+          "url": "https://www.uscis.gov/i-9-central/form-i-9-resources/handbook-for-employers-m-274/70-evidence-of-employment-authorization-for-certain-categories/74-exchange-visitors-and-students/742-f-1-and-m-1-nonimmigrant-students",
+          "agency": "USCIS/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "The DSO must authorize CPT on the student’s Form I-20.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S09",
+          "title": "Optional Practical Training (OPT) for F-1 Students",
+          "url": "https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-opt-for-f-1-students",
+          "agency": "USCIS/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "You may not begin your pre- or post-completion OPT until after we approve your Form I-765 and you receive your Employment Authorization Document (EAD).",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S10",
+          "title": "Optional Practical Training Extension for STEM Students",
+          "url": "https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-extension-for-stem-students-stem-opt",
+          "agency": "USCIS/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "As part of the STEM OPT extension, employers must complete the appropriate parts of Form I-983, Training Plan for STEM OPT Students.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "S11",
+          "title": "I-901 SEVIS Fee",
+          "url": "https://www.ice.gov/sevis/i901",
+          "agency": "ICE/SEVP/DHS",
+          "checkedOn": "2026-12-04",
+          "excerpt": "This fee is separate from visa fees and school SEVIS administration fees.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B01",
+          "title": "Student Services",
+          "url": "https://internationaloffice.berkeley.edu/students/student-services",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Student advising hours are intended for UC Berkeley international students only.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B02",
+          "title": "Drop-In Virtual Student Advising",
+          "url": "https://internationaloffice.berkeley.edu/virtual-student-advising",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Advising sessions range from average of 5-10 minutes for General Advising and 15-20 minutes for Special Topics.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B03",
+          "title": "In-Person Drop-In Advising",
+          "url": "https://internationaloffice.berkeley.edu/students/student-services/in-person-advising",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "with no appointment needed.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B04",
+          "title": "J-1 Academic Training",
+          "url": "https://internationaloffice.berkeley.edu/students/employment/at",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "the J-1 student's program sponsor (the institution that issues the DS-2019)",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B05",
+          "title": "Academic Integrity and Support",
+          "url": "https://internationaloffice.berkeley.edu/academic-integrity-support",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Academic advisers are located in your college or department.",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B06",
+          "title": "Appointments & Advice",
+          "url": "https://lsadvising.berkeley.edu/appointments-advice",
+          "agency": "UC Berkeley College of Letters & Science",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Regular 1:1 appointments are prescheduled, 25-minute meetings",
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "B07",
+          "title": "Contact Us",
+          "url": "https://internationaloffice.berkeley.edu/about/contact-us",
+          "agency": "UC Berkeley International Office",
+          "checkedOn": "2026-12-04",
+          "excerpt": "Emergency Questions Only (Deportation/Detention, Arrest, Trouble at U.S. Point of Entry)",
+          "verificationStatus": "verified"
+        }
+      ],
+      "documentTypes": [
+        {
+          "id": "i20",
+          "label": "Form I-20 planning record",
+          "description": "For F-1 school-document planning. Your school DSO is the contact for the Form I-20. This prototype checklist does not mean every listed document is required for you; confirm relevance with your adviser. Do not upload documents or enter document numbers.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "sourceIds": [
+            "S01"
+          ]
+        },
+        {
+          "id": "ds2019",
+          "label": "Form DS-2019 planning record",
+          "description": "For J-1 exchange-document planning. Confirm the actual program sponsor that issues your DS-2019; Berkeley is not automatically your sponsor. Track only relevant planning metadata, not document files or identifiers.",
+          "visaTypes": [
+            "J-1"
+          ],
+          "sourceIds": [
+            "S02",
+            "B04"
+          ]
+        },
+        {
+          "id": "passport",
+          "label": "Passport planning record",
+          "description": "Keep only a planning reminder to discuss passport requirements with your DSO or actual J-1 sponsor before travel. This record does not calculate validity requirements or clear you to travel. Do not enter a passport number or upload a copy.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "sourceIds": [
+            "S04"
+          ]
+        },
+        {
+          "id": "visa",
+          "label": "Visa planning record",
+          "description": "Track a visa-related review date only when relevant and confirmed by your adviser. A visa date alone does not determine your immigration status or travel permission. The cited expired-visa guidance is conditional F-1 guidance, not a blanket J-1 rule. Do not store visa numbers or images.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "sourceIds": [
+            "S04"
+          ]
+        },
+        {
+          "id": "i94",
+          "label": "Form I-94 review record",
+          "description": "The I-94 is a CBP arrival/departure record. Retrieve it only through the official CBP service outside this app and ask your adviser about discrepancies. Do not enter its number or upload the record here.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "sourceIds": [
+            "S05"
+          ]
+        },
+        {
+          "id": "ead",
+          "label": "EAD planning record",
+          "description": "For relevant F-1 OPT planning, keep an adviser-confirmed review reminder for your Employment Authorization Document. A saved date or checklist item does not grant work permission, establish eligibility, or promise an extension. Do not store card numbers or copies.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "sourceIds": [
+            "S09",
+            "S10"
+          ]
+        },
+        {
+          "id": "i797",
+          "label": "Form I-797 notice planning record",
+          "description": "Track a notice only when relevant; confirm its meaning with your adviser. This contextual receipt or notice entry is not a substitute for work permission. Do not store notice numbers or upload notices here.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "sourceIds": []
+        },
+        {
+          "id": "sevis_receipt",
+          "label": "I-901 SEVIS fee receipt reminder",
+          "description": "Keep a reminder about a relevant fee-payment confirmation, not the receipt number or file. The I-901 SEVIS fee is separate from visa and school administration fees; a payment confirmation is not work permission. Confirm questions with your DSO or actual J-1 sponsor.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "sourceIds": [
+            "S11"
+          ]
+        }
+      ],
+      "faqs": [
+        {
+          "id": "library_scope",
+          "question": "What does this local FAQ verify?",
+          "answer": "These are locally curated official-source excerpts checked on December 4, 2026 in America/Los_Angeles, not live monitoring or comprehensive legal verification. They are general planning information, not legal or personal immigration advice. Verified means the source page was retrieved and its excerpt checked, not that your case or current legal effect was reviewed. This prototype checklist is not a list of documents required for everyone. It does not determine status, eligibility, work permission, or deadlines. Confirm current guidance and your next step with your DSO or actual J-1 sponsor. Do not upload documents or enter passport, SEVIS, or other document numbers here.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "local faq",
+              "faq sources",
+              "curated excerpts",
+              "what does this faq verify"
+            ],
+            "zh-CN": [
+              "本地常见问题",
+              "常见问题来源",
+              "摘录核验",
+              "知识库范围"
+            ],
+            "vi": [
+              "câu hỏi thường gặp cục bộ",
+              "nguồn hỏi đáp",
+              "trích đoạn chọn lọc",
+              "phạm vi hỏi đáp"
+            ]
+          },
+          "sourceIds": [
+            "S01",
+            "B01",
+            "B04"
+          ]
+        },
+        {
+          "id": "school_or_sponsor",
+          "question": "Who should I ask about my I-20 or DS-2019?",
+          "answer": "For an F-1 Form I-20, ask your school DSO; DHS says both you and your DSO must sign it. For a J-1 DS-2019, identify the actual issuing program sponsor and contact that sponsor. Berkeley is not automatically the sponsor for every J-1 student. These are different pathways; confirm which documents and next steps apply with your DSO or actual sponsor.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "who issues my i-20",
+              "who signs my i-20",
+              "ds-2019 sponsor",
+              "i-20 or ds-2019"
+            ],
+            "zh-CN": [
+              "谁签署i-20",
+              "谁签署 i-20",
+              "ds-2019担保方",
+              "ds-2019 担保方"
+            ],
+            "vi": [
+              "ai ký i-20",
+              "ai cấp i-20",
+              "đơn vị bảo trợ ds-2019",
+              "i-20 hay ds-2019"
+            ]
+          },
+          "sourceIds": [
+            "S01",
+            "B04"
+          ]
+        },
+        {
+          "id": "retrieve_i94",
+          "question": "Where can I find my I-94 arrival/departure record?",
+          "answer": "CBP provides online access to arrival/departure records. Use the official retrieval service at https://i94.cbp.dhs.gov/ outside this app. Do not enter identifiers or upload the record here. If the record appears inconsistent, ask your DSO or actual J-1 sponsor how to seek correction; this FAQ does not determine your status.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "find my i-94",
+              "retrieve i-94",
+              "i-94 arrival",
+              "download i-94"
+            ],
+            "zh-CN": [
+              "查询i-94",
+              "查询 i-94",
+              "获取i-94",
+              "入境出境记录"
+            ],
+            "vi": [
+              "tìm i-94",
+              "lấy i-94",
+              "tra cứu i-94",
+              "hồ sơ xuất nhập cảnh i-94"
+            ]
+          },
+          "sourceIds": [
+            "S05"
+          ]
+        },
+        {
+          "id": "f1_visa_and_status",
+          "question": "Does an expired F-1 visa alone decide my status?",
+          "answer": "ICE distinguishes an F-1 visa from maintaining student status: its page says an expired F-1 visa can coexist with staying in the United States only while student status is maintained. This is conditional F-1 guidance, not a finding about you, travel clearance, or a blanket rule for J-1 students. Do not infer status or permission from a stored expiry date. Ask your DSO to review your circumstances and current guidance.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "keywords": {
+            "en": [
+              "expired f-1 visa",
+              "f-1 visa expiration",
+              "f-1 visa and status"
+            ],
+            "zh-CN": [
+              "f-1签证过期",
+              "f-1 签证过期",
+              "f-1签证与身份"
+            ],
+            "vi": [
+              "thị thực f-1 hết hạn",
+              "visa f-1 hết hạn",
+              "thị thực f-1 và tình trạng"
+            ]
+          },
+          "sourceIds": [
+            "S04"
+          ]
+        },
+        {
+          "id": "travel_review",
+          "question": "What is a safe next step before international travel?",
+          "answer": "DHS tells F students to check in with their DSO before traveling abroad. Ask your DSO about your own documents, travel endorsement, and circumstances, including any practical training. J-1 students should contact the actual DS-2019 sponsor instead of applying an F-1 travel rule. This FAQ gives no universal signature-validity period, passport-validity rule, or travel clearance; confirm current instructions with the appropriate adviser before making plans.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "before international travel",
+              "travel document review",
+              "travel signature",
+              "travel endorsement"
+            ],
+            "zh-CN": [
+              "国际旅行前",
+              "旅行签字",
+              "旅行签注",
+              "旅行文件核查"
+            ],
+            "vi": [
+              "trước khi đi quốc tế",
+              "chữ ký đi lại",
+              "kiểm tra giấy tờ đi lại",
+              "xác nhận đi lại"
+            ]
+          },
+          "sourceIds": [
+            "S06",
+            "S04",
+            "B04"
+          ]
+        },
+        {
+          "id": "cpt_pathway",
+          "question": "Who handles F-1 CPT authorization questions?",
+          "answer": "The USCIS employer handbook says the DSO must authorize CPT on the student's Form I-20. Ask your school DSO to review the relevant authorization documents and proposed training before you act. A task, reminder, or saved document date is not authorization. This FAQ does not assess eligibility or tell you whether you may work; confirm your individual next step with the DSO.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "keywords": {
+            "en": [
+              "cpt authorization process",
+              "who authorizes cpt",
+              "cpt document review",
+              "cpt i-20"
+            ],
+            "zh-CN": [
+              "cpt授权流程",
+              "cpt 授权流程",
+              "谁批准cpt",
+              "cpt文件核查"
+            ],
+            "vi": [
+              "quy trình cho phép cpt",
+              "ai cho phép cpt",
+              "kiểm tra giấy tờ cpt",
+              "cpt trên i-20"
+            ]
+          },
+          "sourceIds": [
+            "S08"
+          ]
+        },
+        {
+          "id": "opt_pathway",
+          "question": "How is an initial F-1 OPT application different from a school reminder?",
+          "answer": "A school recommendation or planning reminder is not a USCIS decision. USCIS says pre- or post-completion OPT cannot begin until Form I-765 is approved and the EAD is received. This excerpt is about initial OPT, not a complete account of STEM extension rules. Ask your DSO to review the current USCIS guidance and your documents; this FAQ does not grant work permission, decide eligibility, or calculate filing dates.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "keywords": {
+            "en": [
+              "initial opt application",
+              "opt school recommendation",
+              "opt ead process",
+              "opt approval process"
+            ],
+            "zh-CN": [
+              "首次opt申请",
+              "首次 opt 申请",
+              "opt学校推荐",
+              "opt批准流程"
+            ],
+            "vi": [
+              "hồ sơ opt ban đầu",
+              "đề xuất opt của trường",
+              "quy trình ead opt",
+              "quy trình chấp thuận opt"
+            ]
+          },
+          "sourceIds": [
+            "S09"
+          ]
+        },
+        {
+          "id": "stem_opt_review",
+          "question": "What should I discuss with my DSO about STEM OPT planning?",
+          "answer": "The USCIS STEM OPT page describes employer participation in Form I-983, the training plan. Ask your DSO to review the current guidance, your I-20 and EAD context, and relevant training-plan steps. Additional criteria and conditional pending-extension rules need individual review. A saved EAD date or reminder does not establish extension eligibility or permission to continue working. Obtain confirmed planning dates from your DSO; this FAQ does not calculate them.",
+          "visaTypes": [
+            "F-1"
+          ],
+          "keywords": {
+            "en": [
+              "stem opt planning",
+              "stem opt training plan",
+              "form i-983",
+              "stem opt dso review"
+            ],
+            "zh-CN": [
+              "stem opt规划",
+              "stem opt 规划",
+              "stem opt培训计划",
+              "i-983表"
+            ],
+            "vi": [
+              "lập kế hoạch stem opt",
+              "kế hoạch đào tạo stem opt",
+              "mẫu i-983",
+              "xem xét stem opt với dso"
+            ]
+          },
+          "sourceIds": [
+            "S10",
+            "S09"
+          ]
+        },
+        {
+          "id": "j1_academic_training",
+          "question": "Is J-1 Academic Training the same pathway as F-1 OPT?",
+          "answer": "No. For J-1 college or university students, Academic Training follows the actual program sponsor's authorization pathway rather than the F-1 OPT process. USCIS describes additional written documentation from the responsible officer for J-1 students; its employer handbook is not an exhaustive guide. Use Berkeley procedures only when Berkeley is your sponsor. Ask the sponsor named on your DS-2019 to confirm applicability, required written authorization, and next steps; this FAQ does not authorize work or calculate dates.",
+          "visaTypes": [
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "j-1 academic training",
+              "academic training sponsor",
+              "academic training versus opt",
+              "j-1 at process"
+            ],
+            "zh-CN": [
+              "j-1学术培训",
+              "j-1 学术培训",
+              "academic training担保方",
+              "学术培训与opt"
+            ],
+            "vi": [
+              "academic training j-1",
+              "đơn vị bảo trợ academic training",
+              "academic training và opt",
+              "quy trình at j-1"
+            ]
+          },
+          "sourceIds": [
+            "S02",
+            "B04"
+          ]
+        },
+        {
+          "id": "berkeley_advising_options",
+          "question": "Where do I find Berkeley immigration or academic advising?",
+          "answer": "BIO publishes student immigration advising options for UC Berkeley international students, including virtual and in-person drop-in instructions. Check the official pages for current hours, access, and queue rules; this app does not reserve appointments or guarantee access. Academic questions belong with your college or department; the L&S appointment page is for L&S undergraduates, not every Berkeley student. If another institution sponsors your J-1 program, contact that actual sponsor for sponsor decisions. Confirm the appropriate adviser before relying on a next step.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "keywords": {
+            "en": [
+              "berkeley advising options",
+              "bio drop-in",
+              "berkeley academic adviser",
+              "l&s advising appointments"
+            ],
+            "zh-CN": [
+              "berkeley咨询选项",
+              "bio免预约咨询",
+              "伯克利学业顾问",
+              "l&s学业咨询"
+            ],
+            "vi": [
+              "lựa chọn cố vấn berkeley",
+              "tư vấn không hẹn bio",
+              "cố vấn học tập berkeley",
+              "hẹn cố vấn l&s"
+            ]
+          },
+          "sourceIds": [
+            "B01",
+            "B02",
+            "B03",
+            "B04",
+            "B05",
+            "B06"
+          ]
+        }
+      ],
+      "advising": [
+        {
+          "id": "bio_student_options",
+          "title": "BIO student immigration advising",
+          "label": "View BIO student advising options",
+          "url": "https://internationaloffice.berkeley.edu/students/student-services",
+          "description": "For UC Berkeley international students. Review the official BIO page for current student immigration advising options and posted hours. This is an external information link, not a reserved appointment calendar or a promise of immediate access. J-1 sponsor decisions belong to your actual sponsor.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B01",
+            "B04"
+          ]
+        },
+        {
+          "id": "bio_virtual_dropin",
+          "title": "BIO virtual drop-in guidance",
+          "label": "View BIO virtual drop-in instructions",
+          "url": "https://internationaloffice.berkeley.edu/virtual-student-advising",
+          "description": "For UC Berkeley international students. Follow the official page during posted hours for sign-in and then Zoom instructions. Drop-in advising is not an appointment booking; queues may close and access is not guaranteed. Check the live page for current rules rather than relying on saved hours.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B02",
+            "B01"
+          ]
+        },
+        {
+          "id": "bio_inperson_dropin",
+          "title": "BIO in-person drop-in guidance",
+          "label": "View BIO in-person drop-in instructions",
+          "url": "https://internationaloffice.berkeley.edu/students/student-services/in-person-advising",
+          "description": "For UC Berkeley international students. Check the official page for current in-person drop-in hours and instructions; no appointment is needed. Routine OPT or STEM OPT document checks are not offered during advising. This app does not book a meeting or guarantee access.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B03",
+            "B01"
+          ]
+        },
+        {
+          "id": "j1_sponsor_guidance",
+          "title": "J-1 actual-sponsor guidance",
+          "label": "Check J-1 sponsor advising guidance",
+          "url": "https://internationaloffice.berkeley.edu/students/employment/at",
+          "description": "For J-1 college or university students considering Academic Training. Your actual sponsor is the institution issuing the DS-2019. Use Berkeley procedures only if Berkeley is your sponsor; otherwise ask your own sponsor. This link does not approve training or book advising.",
+          "visaTypes": [
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B04"
+          ]
+        },
+        {
+          "id": "college_department_adviser",
+          "title": "College or department academic support",
+          "label": "Find your college or department adviser",
+          "url": "https://internationaloffice.berkeley.edu/academic-integrity-support",
+          "description": "For academic questions, find the adviser in your own college or department through this Berkeley guidance. Academic advising is distinct from immigration advising; ask BIO or your actual J-1 sponsor about immigration matters. This app does not arrange an appointment.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B05",
+            "B01",
+            "B04"
+          ]
+        },
+        {
+          "id": "ls_academic_appointments",
+          "title": "L&S undergraduate academic appointments",
+          "label": "View L&S academic advising appointments",
+          "url": "https://lsadvising.berkeley.edu/appointments-advice",
+          "description": "For UC Berkeley L&S undergraduates, not all Berkeley students. Follow the official landing page for academic advising appointment options. Login requirements and available slots were not verified; this app does not book or confirm a meeting. Immigration questions belong with BIO or your actual J-1 sponsor.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B06",
+            "B01",
+            "B04"
+          ]
+        },
+        {
+          "id": "bio_urgent_contact",
+          "title": "BIO urgent immigration contact guidance",
+          "label": "View BIO urgent immigration contact instructions",
+          "url": "https://internationaloffice.berkeley.edu/about/contact-us",
+          "description": "For Berkeley urgent immigration contact instructions concerning deportation or detention, arrest, or trouble at a U.S. point of entry. Read the official page for the appropriate contact route. This is not routine advising, a form submission, or a guarantee of round-the-clock service.",
+          "visaTypes": [
+            "F-1",
+            "J-1"
+          ],
+          "campus": "UC Berkeley",
+          "checkedOn": "2026-12-04",
+          "sourceIds": [
+            "B07"
+          ]
+        }
+      ]
+    },
+    "followUps": [
+      {
+        "id": "document:demo-document-f1-i20:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-f1",
+        "recordId": "demo-document-f1-i20",
+        "reason": "document_review",
+        "date": "2026-12-15",
+        "title": "Review DEMO — I-20 metadata",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-f1-passport:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-f1",
+        "recordId": "demo-document-f1-passport",
+        "reason": "document_review",
+        "date": "2026-12-15",
+        "title": "Review DEMO — passport metadata",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-f1:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-f1",
+        "recordId": "demo-deadline-f1",
+        "reason": "task_due",
+        "date": "2026-12-15",
+        "title": "DEMO — Review your personal document checklist",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-j1-ds2019:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-j1",
+        "recordId": "demo-document-j1-ds2019",
+        "reason": "document_review",
+        "date": "2026-12-22",
+        "title": "Review DEMO — DS-2019 metadata",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-cpt-check:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-deadline-cpt-check",
+        "reason": "task_due",
+        "date": "2026-12-22",
+        "title": "DEMO — Check CPT start/end dates",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-j1:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-j1",
+        "recordId": "demo-deadline-j1",
+        "reason": "task_due",
+        "date": "2026-12-22",
+        "title": "DEMO — Review your personal document checklist",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-i20:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-i20",
+        "reason": "document_review",
+        "date": "2027-01-07",
+        "title": "Review DEMO — I-20 metadata",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-cpt-receive:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-deadline-cpt-receive",
+        "reason": "task_due",
+        "date": "2027-01-07",
+        "title": "DEMO — Receive CPT I-20",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-cpt-offer:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-deadline-cpt-offer",
+        "reason": "task_due",
+        "date": "2027-01-22",
+        "title": "DEMO — Submit job offer to DSO",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-authorization:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-authorization",
+        "reason": "document_review",
+        "date": "2027-02-06",
+        "title": "Review DEMO — document metadata",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-cpt-apply:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-deadline-cpt-apply",
+        "reason": "task_due",
+        "date": "2027-02-06",
+        "title": "DEMO — Apply for CPT authorization",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-i94:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-i94",
+        "reason": "document_review",
+        "date": "2027-03-08",
+        "title": "Review DEMO — I-94 metadata",
+        "isDemo": true
+      },
+      {
+        "id": "task:demo-deadline-cpt-enrollment:task_due",
+        "kind": "task",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-deadline-cpt-enrollment",
+        "reason": "task_due",
+        "date": "2027-03-08",
+        "title": "DEMO — Maintain full-time enrollment",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-passport:document_review",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-passport",
+        "reason": "document_review",
+        "date": "2027-06-06",
+        "title": "Review DEMO — passport metadata",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-f1-passport:document_expiry",
+        "kind": "document",
+        "profileId": "demo-profile-f1",
+        "recordId": "demo-document-f1-passport",
+        "reason": "document_expiry",
+        "date": "2027-06-06",
+        "title": "Review saved DEMO — passport expiration date",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-authorization:document_expiry",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-authorization",
+        "reason": "document_expiry",
+        "date": "2027-08-15",
+        "title": "Review saved DEMO — document expiration date",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-passport:document_expiry",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-passport",
+        "reason": "document_expiry",
+        "date": "2027-12-08",
+        "title": "Review saved DEMO — passport expiration date",
+        "isDemo": true
+      },
+      {
+        "id": "change:demo-page-change:page_change",
+        "kind": "change",
+        "profileId": null,
+        "recordId": "demo-page-change",
+        "reason": "page_change",
+        "date": "",
+        "title": "DEMO — Simulated public-page change",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-authorization:document_followup",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-authorization",
+        "reason": "document_followup",
+        "date": "",
+        "title": "Follow up on DEMO — document",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-i20:document_followup",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-i20",
+        "reason": "document_followup",
+        "date": "",
+        "title": "Follow up on DEMO — I-20",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-cpt-job-offer:document_followup",
+        "kind": "document",
+        "profileId": "demo-profile-cpt",
+        "recordId": "demo-document-cpt-job-offer",
+        "reason": "document_followup",
+        "date": "",
+        "title": "Follow up on DEMO — document",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-f1-i20:document_followup",
+        "kind": "document",
+        "profileId": "demo-profile-f1",
+        "recordId": "demo-document-f1-i20",
+        "reason": "document_followup",
+        "date": "",
+        "title": "Follow up on DEMO — I-20",
+        "isDemo": true
+      },
+      {
+        "id": "document:demo-document-j1-ds2019:document_followup",
+        "kind": "document",
+        "profileId": "demo-profile-j1",
+        "recordId": "demo-document-j1-ds2019",
+        "reason": "document_followup",
+        "date": "",
+        "title": "Follow up on DEMO — DS-2019",
+        "isDemo": true
+      }
+    ],
+    "settings": {
+      "monitorUrl": "http://127.0.0.1:5000",
+      "monitorConfigured": false,
+      "apiKeyConfigured": false,
+      "autoSync": false,
+      "intervalMinutes": 30
+    },
+    "health": {
+      "monitorStatus": "not_configured",
+      "lastSyncAt": null,
+      "lastSyncError": null
+    },
+    "today": "2026-12-08"
+  },
+  "connectors": {
+    "qoder": {
+      "enabled": false,
+      "status": "disconnected",
+      "lastCheckedAt": null
+    },
+    "googleCalendar": {
+      "enabled": false,
+      "status": "disconnected",
+      "lastCheckedAt": null,
+      "events": [],
+      "hasToken": false
+    },
+    "gmail": {
+      "enabled": false,
+      "status": "disconnected",
+      "lastCheckedAt": null,
+      "messages": [],
+      "hasToken": false
+    },
+    "appleCalendar": {
+      "enabled": false,
+      "status": "disconnected",
+      "lastCheckedAt": null,
+      "events": [],
+      "error": null
+    }
+  },
+  "calendars": {
+    "all": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CalStudent Assistant//Manual deadlines//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-apply@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270206\r\nSUMMARY:DEMO — Apply for CPT authorization\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Submit CPT application at least 60 days before employmen\r\n t start date. Requires job offer letter and DSO recommendation.\\n\\nBerkele\r\n y International Office CPT: https://internationaloffice.berkeley.edu/stude\r\n nts/student-services/curricular-practical-training-cpt\\nUSCIS CPT info: ht\r\n tps://www.uscis.gov/working-in-the-united-states/students-and-exchange-vis\r\n itors/f-1-students\\nDSO contact: https://internationaloffice.berkeley.edu/\r\n about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-check@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261222\r\nSUMMARY:DEMO — Check CPT start/end dates\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Verify CPT dates on I-20 match your job offer dates. Con\r\n tact DSO if dates are incorrect.\\n\\nBerkeley International Office CPT: htt\r\n ps://internationaloffice.berkeley.edu/students/student-services/curricular\r\n -practical-training-cpt\\nUSCIS CPT info: https://www.uscis.gov/working-in-\r\n the-united-states/students-and-exchange-visitors/f-1-students\\nDSO contact\r\n : https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-enrollment@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270308\r\nSUMMARY:DEMO — Maintain full-time enrollment\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — F-1 students must maintain full-time enrollment while on\r\n  CPT. Check registration requirements with your academic advisor.\\n\\nBerke\r\n ley International Office CPT: https://internationaloffice.berkeley.edu/stu\r\n dents/student-services/curricular-practical-training-cpt\\nUSCIS CPT info: \r\n https://www.uscis.gov/working-in-the-united-states/students-and-exchange-v\r\n isitors/f-1-students\\nDSO contact: https://internationaloffice.berkeley.ed\r\n u/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-offer@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270122\r\nSUMMARY:DEMO — Submit job offer to DSO\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Provide job offer letter to DSO with CPT request. Letter\r\n  must include position\\, dates\\, and location.\\n\\nBerkeley International O\r\n ffice CPT: https://internationaloffice.berkeley.edu/students/student-servi\r\n ces/curricular-practical-training-cpt\\nUSCIS CPT info: https://www.uscis.g\r\n ov/working-in-the-united-states/students-and-exchange-visitors/f-1-student\r\n s\\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-receive@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270107\r\nSUMMARY:DEMO — Receive CPT I-20\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Receive updated I-20 with CPT authorization from DSO. Do\r\n  not begin work until you have this document.\\n\\nBerkeley International Of\r\n fice CPT: https://internationaloffice.berkeley.edu/students/student-servic\r\n es/curricular-practical-training-cpt\\nUSCIS CPT info: https://www.uscis.go\r\n v/working-in-the-united-states/students-and-exchange-visitors/f-1-students\r\n \\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-f1@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261215\r\nSUMMARY:DEMO — Review your personal document checklist\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nFictional illustration. This relative date is not an immigration \r\n deadline or a legal rule.\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-j1@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261222\r\nSUMMARY:DEMO — Review your personal document checklist\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nFictional illustration. This relative date is not an immigration \r\n deadline or a legal rule.\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "139eeeae-28e9-481a-a480-06520622e79f": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CalStudent Assistant//Manual deadlines//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR\r\n",
+    "demo-profile-f1": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CalStudent Assistant//Manual deadlines//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:demo-deadline-f1@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261215\r\nSUMMARY:DEMO — Review your personal document checklist\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nFictional illustration. This relative date is not an immigration \r\n deadline or a legal rule.\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "demo-profile-j1": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CalStudent Assistant//Manual deadlines//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:demo-deadline-j1@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261222\r\nSUMMARY:DEMO — Review your personal document checklist\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nFictional illustration. This relative date is not an immigration \r\n deadline or a legal rule.\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "demo-profile-cpt": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CalStudent Assistant//Manual deadlines//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-apply@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270206\r\nSUMMARY:DEMO — Apply for CPT authorization\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Submit CPT application at least 60 days before employmen\r\n t start date. Requires job offer letter and DSO recommendation.\\n\\nBerkele\r\n y International Office CPT: https://internationaloffice.berkeley.edu/stude\r\n nts/student-services/curricular-practical-training-cpt\\nUSCIS CPT info: ht\r\n tps://www.uscis.gov/working-in-the-united-states/students-and-exchange-vis\r\n itors/f-1-students\\nDSO contact: https://internationaloffice.berkeley.edu/\r\n about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-check@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20261222\r\nSUMMARY:DEMO — Check CPT start/end dates\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Verify CPT dates on I-20 match your job offer dates. Con\r\n tact DSO if dates are incorrect.\\n\\nBerkeley International Office CPT: htt\r\n ps://internationaloffice.berkeley.edu/students/student-services/curricular\r\n -practical-training-cpt\\nUSCIS CPT info: https://www.uscis.gov/working-in-\r\n the-united-states/students-and-exchange-visitors/f-1-students\\nDSO contact\r\n : https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-enrollment@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270308\r\nSUMMARY:DEMO — Maintain full-time enrollment\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — F-1 students must maintain full-time enrollment while on\r\n  CPT. Check registration requirements with your academic advisor.\\n\\nBerke\r\n ley International Office CPT: https://internationaloffice.berkeley.edu/stu\r\n dents/student-services/curricular-practical-training-cpt\\nUSCIS CPT info: \r\n https://www.uscis.gov/working-in-the-united-states/students-and-exchange-v\r\n isitors/f-1-students\\nDSO contact: https://internationaloffice.berkeley.ed\r\n u/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-offer@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270122\r\nSUMMARY:DEMO — Submit job offer to DSO\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Provide job offer letter to DSO with CPT request. Letter\r\n  must include position\\, dates\\, and location.\\n\\nBerkeley International O\r\n ffice CPT: https://internationaloffice.berkeley.edu/students/student-servi\r\n ces/curricular-practical-training-cpt\\nUSCIS CPT info: https://www.uscis.g\r\n ov/working-in-the-united-states/students-and-exchange-visitors/f-1-student\r\n s\\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:demo-deadline-cpt-receive@calstudent-assistant.local\r\nDTSTAMP:20261208T090339Z\r\nDTSTART;VALUE=DATE:20270107\r\nSUMMARY:DEMO — Receive CPT I-20\r\nDESCRIPTION:Manually confirmed task\\; not an automatically derived legal de\r\n adline.\\nDEMO — Receive updated I-20 with CPT authorization from DSO. Do\r\n  not begin work until you have this document.\\n\\nBerkeley International Of\r\n fice CPT: https://internationaloffice.berkeley.edu/students/student-servic\r\n es/curricular-practical-training-cpt\\nUSCIS CPT info: https://www.uscis.go\r\n v/working-in-the-united-states/students-and-exchange-visitors/f-1-students\r\n \\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

@@ -14,4 +14,9 @@ const result = spawnSync("esbuild", [
 ], { stdio: "inherit" });
 
 if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+// Add the click-through app prototype at /app/ (see landing/prototype).
+const prototype = spawnSync(process.execPath, ["../prototype/build.mjs"], { stdio: "inherit" });
+if (prototype.error) throw prototype.error;
+process.exitCode = prototype.status ?? 1;

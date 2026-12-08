@@ -303,6 +303,7 @@ export default function StudentCompassLanding() {
           <a className="desktop-link" href="#compass-benefits">Planner</a>
           <a className="desktop-link" href="#how-compass">Student demo</a>
           <a className="desktop-link" href="#compass-setup">Setup</a>
+          <a className="desktop-link" href="app/">Open the app</a>
           <a className="repo-link" href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">GitHub <Arrow diagonal /></a>
         </nav>
       </header>
@@ -317,6 +318,7 @@ export default function StudentCompassLanding() {
             <p className="intro-copy">From a trip home to an internship, keep official updates and your next steps in one place.</p>
             <div className="hero-actions">
               <a className="primary" href="#story-title">Follow the story <span aria-hidden="true">↓</span></a>
+              <a className="text-link" href="app/">Open the app prototype</a>
               <a className="text-link" href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">View project on GitHub</a>
             </div>
           </div>
@@ -456,7 +458,7 @@ export default function StudentCompassLanding() {
         <div className="closing-copy">
           <h2 id="closing-title">Less time reading,<br /><em>more time studying.</em></h2>
           <p>See how a trip home and a summer internship become a plan you can follow.</p>
-          <a href="#how-compass">Try the student demo <Arrow /></a>
+          <a href="app/">Open the app prototype <Arrow /></a>
         </div>
         <img className="closing-art" src="./closing-campus-study.jpg" alt="A student studies under a tree as a white pigeon takes flight nearby." loading="lazy" decoding="async" />
       </section>

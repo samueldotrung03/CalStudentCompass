@@ -1,0 +1,11 @@
+{
+  "name": "cal-student-compass-app-prototype",
+  "private": true,
+  "type": "module",
+  "description": "Click-through copy of the Compass app for the landing site, read from a saved snapshot.",
+  "scripts": {
+    "snapshot": "node export-snapshot.mjs",
+    "build": "node build.mjs"
+  },
+  "engines": { "node": ">=24" }
+}
