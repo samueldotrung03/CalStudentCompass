@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F7F8">
+  <meta name="description" content="An independent, local planning workspace for F-1 and J-1 students and friends. Berkeley-first, with room for your own campus requirements.">
+  <title>Cal Student Compass</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to workspace</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="#overview" aria-label="Cal Student Compass overview">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>Cal Student<br><strong>Compass</strong></span>
+      </a>
+      <p class="sidebar-caption">YOUR LOCAL WORKSPACE</p>
+      <nav class="navigation" aria-label="Main">
+        <a href="#overview" data-route="overview"><span class="nav-symbol" aria-hidden="true">◫</span>Overview</a>
+        <a href="#tasks" data-route="tasks"><span class="nav-symbol" aria-hidden="true">☷</span>Tasks<span class="nav-count" id="task-count"></span></a>
+        <a href="#updates" data-route="updates"><span class="nav-symbol" aria-hidden="true">↳</span>Change inbox<span class="nav-count" id="update-count"></span></a>
+        <a href="#sources" data-route="sources"><span class="nav-symbol" aria-hidden="true">≡</span>Official sources</a>
+        <a href="#profiles" data-route="profiles"><span class="nav-symbol" aria-hidden="true">◎</span>People</a>
+        <a href="#settings" data-route="settings"><span class="nav-symbol" aria-hidden="true">⊞</span>Settings</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-label"><span class="status-dot" aria-hidden="true"></span>Local planning, shared care</div>
+        <p>Independent of UC Berkeley and the University of California.</p>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="workspace-label"><span class="identity-rule" aria-hidden="true"></span>STUDENT PLANNING <span class="muted">/ Berkeley-first</span></div>
+        <div class="profile-switcher">
+          <label for="profile-select">Viewing</label>
+          <select id="profile-select" disabled><option value="">All people</option></select>
+        </div>
+      </header>
+      <div id="sample-banner" class="sample-banner" hidden>
+        <div><strong>SAMPLE DATA</strong><span>Fictional profiles and history are labeled. Sample page changes are not live government changes.</span></div>
+        <button type="button" class="button small" id="clear-demo">Remove samples</button>
+      </div>
+      <div id="global-error" class="global-error" role="alert" hidden></div>
+      <main id="main" tabindex="-1" aria-busy="true">
+        <div class="loading-state" role="status"><span class="spinner" aria-hidden="true"></span>Loading your workspace…</div>
+      </main>
+      <footer class="app-footer">
+        <p>Independent planning tool, not legal advice. Confirm with your DSO or J-1 sponsor.</p>
+        <p>Reminders appear in this app only while your device and service run. Export a calendar to set up external reminders.</p>
+      </footer>
+    </div>
+  </div>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="form-dialog" aria-labelledby="dialog-title"></dialog>
+  <noscript><p class="noscript">JavaScript is required for this local planning workspace. Enable it to load your profiles and tasks.</p></noscript>
+</body>
+</html>
