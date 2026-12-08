@@ -1,12 +1,41 @@
 # Cal Student Compass
 
-**A local-first personal assistant for international students navigating CPT, OPT, J-1 Academic Training, changing immigration policies, and deadlines that cannot be missed.**
+Cal Student Compass is a local-first tool for international students who want to see what changed, find the official source, and keep track of what they need to check with an adviser. The prototype starts with UC Berkeley and supports separate F-1 and J-1 sample profiles for topics such as CPT, OPT, and Academic Training.
 
-Built around a simple question: **“What changed, does it affect me, and what do I need to do next?”** Explain the answer in **simple, friendly English, Chinese (中文), or Vietnamese (Tiếng Việt)**—not another wall of legal language. Starting with **UC Berkeley**, with a roadmap to support students across the **University of California**.
+- **[Explore the landing page source](landing/student-compass-landing.canvas.tsx)** for the interactive walkthrough. Open it in Qoder Canvas to try the worked email example.
+- **[Run the companion](#run-the-companion)** to try fictional student profiles, document records, follow-up tasks, and calendar export.
+- **[Connect the optional page monitor](#connect-the-page-monitor)** to check configured public sources and review observed text changes.
 
-> **Status:** This repository includes the local companion, an Electron desktop shell, and the [Canvas landing page](landing/student-compass-landing.canvas.tsx). The companion can connect to [Changedetection.io](https://github.com/dgtlmoon/changedetection.io), which runs as a separate service. The design below describes the broader roadmap for policy monitoring, deadline planning, and language support.
+## What works today
 
-To run the web companion with Node.js 24 or later, use `npm --prefix companion start` and open [the local companion](http://127.0.0.1:4173). To run the desktop app, use `npm --prefix companion/desktop ci` followed by `npm --prefix companion/desktop start`.
+| Feature | Current behavior |
+|---|---|
+| Student planning | Manage profiles, document records, and confirmed tasks and dates locally. Fictional F-1, J-1, and CPT samples are available to explore. |
+| Policy updates | Connect Changedetection.io, run a source check, and review the observed changes alongside their original URLs. |
+| Adviser support | Look up bundled, source-linked guidance and find the appropriate Berkeley advising or J-1 sponsor route. |
+| Calendar | Export pending, confirmed task dates as an `.ics` file and import it into a calendar. |
+| Desktop and integrations | Run the Electron shell. Qoder checks whether the CLI is installed. Apple Calendar can read upcoming events through `icalBuddy` when available and authorized. Google Calendar and Gmail show sample data. |
+
+The landing-page explanations and translations are prepared examples. Live AI explanations, automatic eligibility and deadline calculations, and live Google integrations are roadmap items. Confirm personal requirements and dates with your school adviser or sponsor.
+
+## Run the companion
+
+You need Git and Node.js 24 or later. From a terminal:
+
+```sh
+git clone https://github.com/samueldotrung03/CalStudentCompass.git
+cd CalStudentCompass
+npm --prefix companion start
+```
+
+Open [the local companion](http://127.0.0.1:4173/). Try the sample profiles before entering your own information. The companion and the Qoder landing preview have separate entry points.
+
+To launch the Electron app from the repository root:
+
+```sh
+npm --prefix companion/desktop ci
+npm --prefix companion/desktop start
+```
 
 ## Contents
 
@@ -19,11 +48,11 @@ To run the web companion with Node.js 24 or later, use `npm --prefix companion s
 - [A look inside](#a-look-inside)
 - [Meet the agents](#meet-the-agents)
 - [Why now](#why-now)
-- [Try the monitoring foundation](#try-the-monitoring-foundation)
+- [Connect the page monitor](#connect-the-page-monitor)
 - [How it should work](#how-it-should-work)
 - [Configuration](#configuration)
 - [Tests and acceptance criteria](#tests-and-acceptance-criteria)
-- [Proposed repository layout](#proposed-repository-layout)
+- [Repository layout](#repository-layout)
 - [Roadmap](#roadmap)
 - [Sources and acknowledgments](#sources-and-acknowledgments)
 
@@ -192,31 +221,19 @@ Website monitoring already provides much of the infrastructure needed to notice 
 
 The opportunity is to connect **reliable evidence, personal context, reviewed deadline logic, and visible human confirmation** in one small, privacy-conscious assistant.
 
-## Try the monitoring foundation
+## Connect the page monitor
 
-**There is no runnable Cal Student Compass application yet.** The following evaluates the upstream monitor only; it does not install student rules, Berkeley sources, a dashboard, or reminders.
-
-Prerequisites: Git and a running Docker installation. Run this in a separate working directory, outside this repository. These setup commands have not been runtime-tested as part of this documentation work.
+The companion can run on its own. To enable page-change checks, start the separate [Changedetection.io service](https://github.com/dgtlmoon/changedetection.io) with Docker Compose:
 
 ```sh
-git clone --depth 1 --branch 0.71.1 \
-  https://github.com/dgtlmoon/changedetection.io.git changedetection-foundation
-
-docker build --tag internationallegaltracker-monitor:0.71.1 ./changedetection-foundation
-
-docker run --detach \
-  --name internationallegaltracker-monitor \
-  --publish 127.0.0.1:5050:5000 \
-  --volume internationallegaltracker-monitor-data:/datastore \
-  --env DISABLE_VERSION_CHECK=true \
-  --env LLM_FEATURES_DISABLED=true \
-  --restart unless-stopped \
-  internationallegaltracker-monitor:0.71.1
+docker compose up -d
 ```
 
-Open `http://127.0.0.1:5050`, set an application password, and add a public source manually. The port is bound to localhost, and AI features are disabled in this foundation-only example. Model setup and student-specific integration remain future work.
+1. Open [the local monitor](http://127.0.0.1:5000/) and copy its API key from **Settings → API**.
+2. In Compass **Settings**, save the monitor URL and API key, then select **Check sources**.
+3. Turn on automatic checks if you want Compass to check at an interval while both services are running.
 
-The source checkout is pinned to upstream release `0.71.1`; that does not make all transitive dependencies immutable or remove the need to review future security updates. Do not expose the prototype directly to the internet.
+The Compose file binds the monitor to your computer. If port 5000 is occupied, change the host port in `docker-compose.yml` and use the same new port in Compass. A source check records an observed page change. Confirm its meaning and effective date from the official source.
 
 ## How it should work
 
@@ -253,25 +270,23 @@ Store date-only deadlines separately from event timestamps, preserve the applica
 
 ## Configuration
 
-The following settings are **planned concepts**, not environment variables or configuration files that already exist.
-
-| Setting | Initial design |
+| Setting | Default or location |
 |---|---|
-| Student category | Explicit F-1 or J-1 college/university student selection |
-| Campus | UC Berkeley first; other campuses unavailable until their sources and procedures are reviewed |
-| Program sponsor | Explicit J-1 sponsor selection; do not infer it from campus |
-| Profile dates | Manually entered and confirmed; no document upload required |
-| Watch list | Curated official public URLs, tagged by authority and topic |
-| Check interval | Configurable and conservative, subject to source access policies |
-| Timezone | Student preference plus each rule's applicable date/time semantics |
-| Language | Student-selected English / 中文 / Tiếng Việt for interface labels, explanations, checklists, and reminders; never inferred from nationality |
-| AI | Policy Reader and Student Language Guide are separate roles that can share one optional local endpoint; code-based agents must work without AI |
-| Reminders | Configurable lead times, local delivery first, explicit calendar export |
-| Network access | Localhost application access; outbound requests only for configured monitoring and explicitly enabled integrations |
+| Web address | `http://127.0.0.1:4173/`. Set `PORT` to choose another port. |
+| Local SQLite data | `~/.local/share/calstudent-assistant/` for the web companion. Set `ASSISTANT_DATA_DIR` to choose another directory. |
+| Monitor address and API key | Set these in **Settings**. The initial address is `http://127.0.0.1:5000`. Keep the key out of Git. |
+| Automatic source checks | Off by default. Enable them in **Settings** and choose an interval. |
 
 ## Tests and acceptance criteria
 
-**No application tests or pass counts are claimed yet.** The MVP should meet these criteria before students rely on its organizational features:
+Run the bundled companion and desktop URL-policy tests from the project root with Node.js 24 or later:
+
+```sh
+npm --prefix companion test
+npm --prefix companion/desktop test
+```
+
+The broader roadmap has these acceptance criteria:
 
 - [ ] A simulated source change creates an update with an original URL, snapshot, diff, and last-successful-check timestamp.
 - [ ] Reprocessing the same snapshot does not duplicate policy updates or reminders.
@@ -289,52 +304,24 @@ The following settings are **planned concepts**, not environment variables or co
 - [ ] Restarting after sleep shows missed-check warnings and resumes work without claiming continuous coverage.
 - [ ] The dashboard's main flow is browser-tested with synthetic F-1 and J-1 profiles before any real personal data is used.
 
-## Proposed repository layout
+## Repository layout
 
-Only this README is being established here. **The directories below are a proposed implementation layout, not existing code.** Keep the upstream monitor as an external service rather than copying its source into the student app.
-
-```text
-InternationalLegalTracker/
-├── README.md
-├── apps/
-│   └── web/                 React dashboard
-├── services/
-│   └── api/                 FastAPI ingestion, profile, tasks, and reminder worker
-├── rules/                   Reviewed, versioned deadline rules
-├── sources/                 Curated government, campus, and sponsor registries
-└── tests/                   Synthetic evidence, deadline fixtures, integration tests
-
-External service: Changedetection.io with its own persistent datastore
-Local application state: SQLite and private runtime data, excluded from Git
-```
+| Path | Contents |
+|---|---|
+| [`companion/`](companion/) | Node.js service, SQLite persistence, web interface, and tests |
+| [`companion/data/`](companion/data/) | Source catalog, checked adviser references, and task templates |
+| [`companion/desktop/`](companion/desktop/) | Electron shell and packaging scripts |
+| [`landing/`](landing/) | Qoder Canvas source for the interactive landing page |
+| [`docker-compose.yml`](docker-compose.yml) | Optional local Changedetection.io service |
+| [`.atelier/plan.md`](.atelier/plan.md) | Design and implementation notes |
 
 ## Roadmap
 
-### Foundation and design
-
-- [x] Select Changedetection.io as the monitoring foundation and clone upstream release `0.71.1` separately.
-- [x] Define separate F-1 and J-1 student workflows, a Berkeley-first scope, and the proposed architecture.
-- [x] Document the problem, safety boundaries, and implementation plan.
-
-### Hackathon MVP target: approximately two focused build days
-
-This is a prototype target, **not a production-readiness promise**. If source access or rule review takes longer, reduce the demo scope rather than weakening safeguards.
-
-- [ ] Connect the companion service to the monitor and seed a small reviewed Berkeley/government watch list.
-- [ ] Build the three dashboard screens with synthetic F-1 and J-1 profiles.
-- [ ] Implement a small set of reviewed deadline rules with complete input and source provenance.
-- [ ] Add task confirmation, local reminders, and calendar export.
-- [ ] Define separate input/output contracts for each agent and wire their sequential handoffs in FastAPI.
-- [ ] Add the Policy Reader and Student Language Guide as separate local AI roles; deliver simple, friendly English, Chinese, and Vietnamese with source links and protected facts.
-- [ ] Localize interface labels, checklists, and reminder templates; review representative translations with bilingual speakers.
-- [ ] Demonstrate one simulated policy change and one explained personal reminder; run the acceptance tests.
-
-### After the demo
-
-- [ ] Review the source selection and rule assumptions with appropriate student advisers or qualified counsel.
-- [ ] Strengthen monitoring-health reporting, delivery retries, private-data handling, backups, and local access controls.
-- [ ] Add other UC campuses individually, with verified sources and campus-specific procedures.
-- [ ] Evaluate optional always-on, user-controlled hosting for students who need checks while their laptop is asleep.
+- Review source selection and deadline-rule assumptions with student advisers.
+- Add reviewed rule calculations that flag missing inputs and require student confirmation.
+- Build and evaluate source-linked AI explanations and translations with bilingual reviewers.
+- Improve monitoring recovery, notification delivery, and optional calendar integrations.
+- Add other campuses after reviewing each campus’s procedures and sources.
 
 ## Sources and acknowledgments
 
