@@ -71,23 +71,20 @@ const scenario = {
 const explanationCopies = {
   en: {
     name: "English",
-    travel: "Before leaving, review Berkeley’s re-entry guidance and ask an adviser what documents to have ready.",
-    work: "Confirm the CPT course and proposed start with Berkeley. Check your CPT authorization on your I-20 before starting work.",
-    missing: "Official sources are hidden in this run. Ask Berkeley to check your travel plans and proposed start date.",
+    travel: "Before your trip to China, check that your passport and F-1 visa will be valid when you return. Review the travel signature on your I-20 and bring proof of current or next-term enrollment. Check Berkeley’s current travel advisory before leaving.",
+    work: "Ask your academic adviser which CPT course or degree requirement applies to the internship and confirm the June 1 target with Berkeley International Office. Submit your complete CPT request at least two weeks ahead, as Berkeley advises. Start only once you have your CPT-authorized I-20 and the authorized start date has arrived.",
     question: "Which documents should I check before traveling, and which CPT term and course fit my proposed June 1 start?",
   },
   "zh-Hans": {
     name: "中文（简体）",
-    travel: "出发前，查看伯克利的返美指南，并向顾问确认需要准备哪些文件。",
-    work: "向伯克利确认 CPT 课程和拟定的开始日期。开始工作前，请核对 I-20 上的 CPT 授权。",
-    missing: "本次演示未显示官方资料。请向伯克利顾问确认旅行计划及拟定的开始日期。",
+    travel: "去中国前，请确认返美当天护照和 F-1 签证仍然有效。检查 I-20 上的旅行签字，并带上本学期或下学期的注册证明。出发前查看伯克利最新的旅行提示。",
+    work: "请学业顾问确认适用的 CPT 课程或学位要求，并向伯克利国际办公室确认拟定的 6 月 1 日开始日期。按伯克利的指引，至少提前两周提交完整申请。收到带有 CPT 授权的 I-20 后，等到授权开始日期再上班。",
     question: "旅行前需要核对哪些文件？如果我希望 6 月 1 日开始实习，应选择哪个 CPT 学期和课程？",
   },
   vi: {
     name: "Tiếng Việt",
-    travel: "Trước khi đi, đọc hướng dẫn nhập cảnh lại của Berkeley và hỏi cố vấn cần chuẩn bị giấy tờ gì.",
-    work: "Hỏi Berkeley về môn học CPT và ngày dự kiến bắt đầu. Kiểm tra giấy phép CPT trên I-20 trước khi đi làm.",
-    missing: "Lần chạy này ẩn nguồn chính thức. Hãy nhờ cố vấn Berkeley xem kế hoạch đi lại và ngày dự kiến bắt đầu.",
+    travel: "Trước chuyến đi Trung Quốc, hãy kiểm tra hộ chiếu và thị thực F-1 còn hiệu lực vào ngày trở lại Hoa Kỳ. Kiểm tra chữ ký xác nhận đi lại trên I-20 và mang theo giấy xác nhận đăng ký học kỳ hiện tại hoặc kế tiếp. Đọc khuyến cáo đi lại mới nhất của Berkeley trước khi đi.",
+    work: "Hỏi cố vấn học tập về môn học hoặc yêu cầu bằng cấp áp dụng cho CPT và xác nhận ngày dự kiến 1 tháng 6 với Văn phòng Quốc tế Berkeley. Nộp hồ sơ đầy đủ trước ít nhất hai tuần theo hướng dẫn của Berkeley. Chỉ bắt đầu làm việc khi đã có I-20 ghi rõ giấy phép CPT và đã đến ngày được phép bắt đầu.",
     question: "Tôi cần kiểm tra giấy tờ nào trước khi đi, và kỳ học cùng môn CPT nào phù hợp với ngày 1 tháng 6 dự kiến?",
   },
 };
@@ -251,48 +248,27 @@ function Check() {
 }
 
 function SurveyStory() {
-  const section = useRef<HTMLElement>(null);
-  const [visible, setVisible] = useState<number[]>([]);
-  const [animated, setAnimated] = useState(false);
+  const [index, setIndex] = useState(0);
+  const beat = surveyStory[index];
 
-  useEffect(() => {
-    if (!section.current || typeof IntersectionObserver === "undefined") return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const items = [...section.current.querySelectorAll<HTMLElement>("[data-story-step]")];
-    const observer = new IntersectionObserver(entries => {
-      const newlyVisible = entries.filter(entry => entry.isIntersecting)
-        .map(entry => Number((entry.target as HTMLElement).dataset.storyStep));
-      if (newlyVisible.length) setVisible(previous => [...new Set([...previous, ...newlyVisible])]);
-      entries.filter(entry => entry.isIntersecting).forEach(entry => observer.unobserve(entry.target));
-    }, { threshold: 0.3 });
-
-    function syncMotion() {
-      setAnimated(!motion.matches);
-      observer.disconnect();
-      if (!motion.matches) items.forEach(item => observer.observe(item));
-    }
-    syncMotion();
-    motion.addEventListener("change", syncMotion);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener("change", syncMotion);
-    };
-  }, []);
-
-  return <section className="scroll-story" id="student-story" data-presentation-part ref={section} aria-labelledby="story-title" data-motion={animated}>
-    <div className="story-intro">
+  return <section className="scroll-story" id="student-story" data-presentation-part aria-labelledby="story-title">
+    <header className="story-intro">
       <h2 className="section-title" id="story-title">One student’s story</h2>
       <p>A winter trip to China. An internship on the horizon.</p>
-      <ol className="ink-trail" aria-hidden="true">
-        {surveyStory.map((beat, index) => <li key={beat.value} data-reached={visible.includes(index)} />)}
-      </ol>
+    </header>
+    <div className="story-deck">
+      <div className="story-panel" id="story-panel" aria-live="polite" aria-atomic="true">
+        <article className="story-beat" key={beat.value}>
+          <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
+          <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
+        </article>
+      </div>
+      <div className="story-controls" role="group" aria-label="Story cards">
+        <button type="button" aria-controls="story-panel" disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</button>
+        <span aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</span>
+        <button type="button" aria-controls="story-panel" disabled={index === surveyStory.length - 1} onClick={() => setIndex(index + 1)}>Next card <Arrow /></button>
+      </div>
     </div>
-    <ol className="story-beats">
-      {surveyStory.map((beat, index) => <li className="story-beat" key={beat.value} data-story-step={index} data-revealed={visible.includes(index)}>
-        <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
-        <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
-      </li>)}
-    </ol>
   </section>;
 }
 
@@ -395,7 +371,7 @@ export default function StudentCompassLanding() {
             <p className="task-note">The June 1 internship and reminder dates are part of the student’s sample plan. Ask Berkeley which CPT course and start date fit.</p>
           </div>
           <div className="page-showcase">
-            <h3 className="prototype-pages-title">Explore the prototype pages</h3>
+            <h3 className="prototype-pages-title">Explore the <strong>prototype</strong> pages</h3>
             <div className="page-focus-controls">
               <div className="segments" role="group" aria-label="Explore the prototype pages">
                 <button type="button" aria-pressed={focusedPage === "plan"} aria-controls="compass-demo" onClick={() => { setFocusedPage("plan"); setView("plan"); }}>Tasks</button>
@@ -468,7 +444,7 @@ export default function StudentCompassLanding() {
           </div>
           <section className="prototype-gallery" aria-labelledby="prototype-gallery-title">
             <h3 id="prototype-gallery-title">Inside the Compass app</h3>
-            <p className="gallery-hint"><span className="gallery-hover-hint">Hover over a screenshot to enlarge it.</span><span className="gallery-open-hint">Open a screenshot for a closer look.</span></p>
+            <p className="gallery-hint"><span className="gallery-hover-hint">Hover over a screenshot to enlarge it.</span><span className="gallery-open-hint">Open a screenshot for a closer look.</span><Arrow /></p>
             <ScreenshotDeck screens={appScreens} />
           </section>
         </section>
@@ -509,14 +485,24 @@ export default function StudentCompassLanding() {
       </div>
       <div className="language-controls"><label htmlFor="explanation-language">Answer language</label><select id="explanation-language" value={language} onChange={event => setLanguage(event.currentTarget.value as Language)}><option value="en" lang="en">English</option><option value="zh-Hans" lang="zh-Hans">中文（简体）</option><option value="vi" lang="vi">Tiếng Việt</option></select></div>
       <div className="flow-toolbar">
-        <p>Simulated agent workflow · 8 seconds, 2 per stage.</p>
-        <div className="flow-controls"><button type="button" className="flow-run" onClick={runFlow} disabled={flowPhase !== "idle" && flowPhase !== "done"}>{flowPhase === "done" ? "Run again" : "Run demo"}</button>{flowPhase !== "idle" && flowPhase !== "done" && <button type="button" className="flow-pause" aria-pressed={flowPaused} onClick={() => setFlowPaused(previous => !previous)}>{flowPaused ? "Continue" : "Pause"}</button>}{flowPhase !== "idle" && flowPhase !== "done" && <button type="button" className="flow-pause" onClick={() => setFlowPhase(nextFlowPhase[flowPhase])}>Next step</button>}<button type="button" className="flow-instant" onClick={showFlowResult}>Show result without motion</button></div>
+        <p>Simulated agent workflow · 6 seconds.</p>
+        <div className="flow-controls">
+          <div className="run-demo-callout">
+            <span className="run-demo-cue" aria-hidden="true">Start here <Arrow /></span>
+            <button type="button" className="flow-run" onClick={runFlow} disabled={flowPhase !== "idle" && flowPhase !== "done"}>{flowPhase === "done" ? "Run again" : "Run demo"}</button>
+          </div>
+          {flowPhase !== "idle" && flowPhase !== "done" && <>
+            <button type="button" className="flow-pause" aria-pressed={flowPaused} onClick={() => setFlowPaused(previous => !previous)}>{flowPaused ? "Continue" : "Pause"}</button>
+            <button type="button" className="flow-pause" onClick={() => setFlowPhase(nextFlowPhase[flowPhase])}>Next step</button>
+          </>}
+          <button type="button" className="flow-instant" onClick={showFlowResult}>Show result without motion</button>
+        </div>
       </div>
       <ol className="system-flow" key={flowRun} data-phase={flowPhase} data-paused={flowPaused} aria-label="Student planning workflow">
         {flowSteps.map((step, index) => <li className="scenario-step" key={step.phase} data-step={step.phase} data-complete={flowPhase === "done" || flowSteps.findIndex(item => item.phase === flowPhase) > index} aria-current={flowPhase === step.phase ? "step" : undefined}>
           <article className="flow-node" data-active={flowPhase === step.phase || (step.phase === "output" && flowPhase === "done")}>
             <span className="number">{step.label}</span><h3>{step.title}</h3>
-            <p>{evidenceMode === "question-only" && step.phase === "reader" ? "Flags that the question has no official sources attached." : evidenceMode === "question-only" && step.phase === "explainer" ? "Drafts a question for Berkeley from the student’s plan." : step.description}</p>
+            <p>{evidenceMode === "question-only" && step.phase === "reader" ? "Identifies the travel and work questions before the prepared guidance is shown." : evidenceMode === "question-only" && step.phase === "explainer" ? "Separates the document check from the internship authorization check." : step.description}</p>
             {flowPhase === step.phase && <div className="flow-progress" aria-hidden="true"><span onAnimationEnd={event => advanceFlow(step.phase, event.animationName)} /></div>}
           </article>
           {index < flowSteps.length - 1 && <div className="scenario-connector" aria-hidden="true">{flowPhase === step.phase && <span />}</div>}
@@ -525,20 +511,29 @@ export default function StudentCompassLanding() {
       <div className="flow-status" role="status" aria-live="polite">{flowPaused && flowPhase !== "done" ? "Paused · " : ""}{flowMessages[flowPhase]}</div>
       {flowPhase === "reader" && <div className="agent-evidence">
         <strong>Evidence the agent will pass to the planner</strong>
-        {evidenceMode === "official" ? <p><a href={travelUrl} target="_blank" rel="noopener noreferrer">Travel and re-entry</a> · <a href={cptUrl} target="_blank" rel="noopener noreferrer">CPT guidance</a> · <a href={academicCalendarUrl} target="_blank" rel="noopener noreferrer">Berkeley academic calendar</a></p> : <p>Student question only. The agent flags that official guidance is missing.</p>}
+        {evidenceMode === "official" ? <p><a href={travelUrl} target="_blank" rel="noopener noreferrer">Travel and re-entry</a> · <a href={cptUrl} target="_blank" rel="noopener noreferrer">CPT guidance</a> · <a href={academicCalendarUrl} target="_blank" rel="noopener noreferrer">Berkeley academic calendar</a></p> : <p>The run starts with the student’s question. The final answer includes the relevant Berkeley references.</p>}
       </div>}
       {flowPhase === "explainer" && <div className="agent-evidence">
         <strong>Planner’s handoff</strong>
-        <p>{evidenceMode === "official" ? "Separate the December 15 document check from the June 1 target. Ask the adviser about the CPT course and the timing before accepting a start date." : "Prepare a question for Berkeley about travel and internship timing. Source confirmation is still needed."}</p>
+        <p>{evidenceMode === "official" ? "Separate the December 15 document check from the June 1 target. Ask the adviser about the CPT course and the timing before accepting a start date." : "Prepare two answers for the student: what to check before traveling and what to confirm before starting the internship."}</p>
       </div>}
-      {flowPhase === "done" && <div className="prepared-result" id="scenario-result">
-        <article lang={language}><p className="result-label" lang="en">Prepared {copy.name} example</p><h3>Travel and CPT plan</h3>{evidenceMode === "official" ? <ul><li>{copy.travel} <a href={travelUrl} target="_blank" rel="noopener noreferrer">Berkeley travel guidance</a></li><li>{copy.work} <a href={cptUrl} target="_blank" rel="noopener noreferrer">Berkeley CPT guidance</a></li></ul> : <p className="missing-evidence">{copy.missing}</p>}</article>
-        <article><h3>Ask an adviser</h3><p lang={language}>{copy.question}</p><a className="text-link" href={bioAdvisingUrl} target="_blank" rel="noopener noreferrer">Open Berkeley advising</a></article>
-        <div className="scenario-reminder">
-          <p><strong>Travel document check</strong> · Due {travelDueDate}</p>
-          <a className="text-link" href="#mac-travel-reminder">See the Mac travel reminder</a>
-          <a className="text-link" href="#compass-demo" onClick={() => { selectVisa("F-1"); setView("plan"); setFocusedPage("plan"); }}>Open sample tasks</a>
-        </div>
+      {flowPhase === "done" && <div className="prepared-result" id="scenario-result" data-answer-only={evidenceMode === "question-only"}>
+        <article lang={language}>
+          <p className="result-label" lang="en">Prepared from Berkeley guidance · {copy.name}</p>
+          <h3>{evidenceMode === "question-only" ? "Answer to the student’s question" : "Travel and CPT plan"}</h3>
+          <ul>
+            <li>{copy.travel} <a href={travelUrl} target="_blank" rel="noopener noreferrer" lang="en">Berkeley travel guidance</a></li>
+            <li>{copy.work} <a href={cptUrl} target="_blank" rel="noopener noreferrer" lang="en">Berkeley CPT guidance</a></li>
+          </ul>
+        </article>
+        {evidenceMode === "official" && <>
+          <article><h3>Ask an adviser</h3><p lang={language}>{copy.question}</p><a className="text-link" href={bioAdvisingUrl} target="_blank" rel="noopener noreferrer">Open Berkeley advising</a></article>
+          <div className="scenario-reminder">
+            <p><strong>Travel document check</strong> · Due {travelDueDate}</p>
+            <a className="text-link" href="#mac-travel-reminder">See the Mac travel reminder</a>
+            <a className="text-link" href="#compass-demo" onClick={() => { selectVisa("F-1"); setView("plan"); setFocusedPage("plan"); }}>Open sample tasks</a>
+          </div>
+        </>}
       </div>}
       <details className="project-details"><summary>What the demo can show</summary><p>The scenario uses sample dates and prewritten translations. The published page simulates the workflow. The local project tracks changes to pages you follow. Review travel questions and CPT timing with Berkeley before acting.</p><p><a href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">View the local project on GitHub</a></p></details>
     </div></section>
@@ -559,7 +554,11 @@ export default function StudentCompassLanding() {
           <details><summary>Does this demo use my personal information?</summary><p>The planner uses fictional records and sample dates. It sends no student information to an AI service. The desktop background is blurred to keep personal details out of the preview.</p></details>
         </div>
       </section>
-      <section className="closing" aria-labelledby="closing-title"><h2 id="closing-title">Less time reading<br />More time studying</h2><p>Try the winter travel and CPT scenario.</p><a href="#how-compass">See the student demo <Arrow /></a></section>
+      <section className="closing" aria-labelledby="closing-title">
+        <h2 id="closing-title">Less time reading,<br /><em>more time studying.</em></h2>
+        <p>See how a trip home and a summer internship become a plan you can follow.</p>
+        <a href="#how-compass">Try the student demo <Arrow /></a>
+      </section>
     </div>
     <div className="container">
       <footer className="footer">
