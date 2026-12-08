@@ -386,14 +386,26 @@ test('demo seeding is unmistakably fictional, idempotent, offline, and clear pre
   const first = await f.request('/api/demo', post({}));
   assert.equal(first.status, 200);
   const demos = first.json.profiles.filter((row) => row.isDemo);
-  assert.equal(demos.length, 2);
-  assert.deepEqual(demos.map((row) => row.visaType).sort(), ['F-1', 'J-1']);
-  for (const row of demos) { assert.match(row.name, /DEMO.*Fictional/); assert.equal(row.campus, 'UC Berkeley'); }
-  for (const row of first.json.deadlines.filter((row) => row.isDemo)) {
+  assert.deepEqual(Object.fromEntries(demos.map((row) => [row.id, row.visaType])), {
+    'demo-profile-f1': 'F-1',
+    'demo-profile-j1': 'J-1',
+    'demo-profile-cpt': 'F-1',
+  });
+  for (const row of demos) {
+    assert.match(row.name, /^DEMO/);
+    assert.match(row.sponsor, /Fictional/);
+    assert.equal(row.campus, 'UC Berkeley');
+  }
+  const demoDeadlines = first.json.deadlines.filter((row) => row.isDemo);
+  assert.deepEqual(demoDeadlines.filter((row) => row.profileId === 'demo-profile-cpt').map((row) => row.kind).sort(),
+    ['personal', 'school', 'school', 'school', 'school']);
+  for (const row of demoDeadlines) {
     assert.match(row.title, /^DEMO/);
-    assert.equal(row.kind, 'personal');
     assert.ok(row.dueDate > first.json.today);
-    assert.match(row.note, /not an immigration deadline/);
+    if (row.profileId !== 'demo-profile-cpt') {
+      assert.equal(row.kind, 'personal');
+      assert.match(row.note, /not an immigration deadline/);
+    }
   }
   assert.equal(first.json.updates.length, 1);
   assert.equal(first.json.updates[0].isDemo, true);
@@ -1032,18 +1044,27 @@ test('document and demo classification cannot mix, repeat seed preserves edits, 
   const realDocument = await f.document(owner.id, { type: 'i20', status: 'on_file', note: 'Real saved metadata' });
   const first = (await f.request('/api/demo', post({}))).json;
   const documents = first.documents.filter((row) => row.isDemo);
-  assert.equal(documents.length, 3);
-  assert.deepEqual(documents.map((row) => row.type).sort(), ['ds2019', 'i20', 'passport']);
+  const typesByProfile = Object.groupBy(documents, (row) => row.profileId);
+  assert.deepEqual(Object.fromEntries(Object.entries(typesByProfile)
+    .map(([id, rows]) => [id, rows.map((row) => row.type).sort()])), {
+    'demo-profile-f1': ['i20', 'passport'],
+    'demo-profile-j1': ['ds2019'],
+    'demo-profile-cpt': ['cpt_authorization', 'i20', 'i94', 'job_offer', 'passport'],
+  });
   for (const row of documents) {
-    assert.match(row.note, /DEMO.*Fictional/);
-    assert.match(row.note, /not legal deadlines or rules/);
-    assert.ok(row.reviewOn > first.today);
+    assert.match(row.note, /^DEMO/);
+    if (row.profileId !== 'demo-profile-cpt') {
+      assert.match(row.note, /Fictional/);
+      assert.match(row.note, /not legal deadlines or rules/);
+    }
+    if (row.type === 'job_offer') assert.equal(row.reviewOn, '');
+    else assert.ok(row.reviewOn > first.today);
     const profile = first.profiles.find((item) => item.id === row.profileId);
     assert.equal(profile.isDemo, true);
     assert.equal(profile.visaType, row.type === 'ds2019' ? 'J-1' : 'F-1');
   }
   assert.deepEqual((await f.request('/api/demo', post({}))).json.documents, first.documents);
-  const sample = documents.find((row) => row.type === 'i20');
+  const sample = documents.find((row) => row.id === 'demo-document-f1-i20');
   const createdDemoDocument = await f.document(sample.profileId);
   assert.equal(createdDemoDocument.isDemo, true);
   for (const [row, profileId] of [[realDocument, sample.profileId], [sample, owner.id]]) {
@@ -1063,7 +1084,7 @@ test('document and demo classification cannot mix, repeat seed preserves edits, 
   assert.deepEqual(cleared.profiles, [owner]);
   assert.ok(cleared.followUps.every((row) => !row.isDemo));
   assert.deepEqual((await f.request('/api/demo/clear', post({}))).json, cleared);
-  assert.equal((await f.request('/api/demo', post({}))).json.documents.length, 4, 'Explicit re-seeding remains available');
+  assert.deepEqual((await f.request('/api/demo', post({}))).json.documents, first.documents, 'Explicit re-seeding restores the sample documents');
 });
 
 test('failed demo seed and clear roll back documents and all other sample rows together', async (t) => {
