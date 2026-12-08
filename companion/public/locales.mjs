@@ -826,6 +826,7 @@ const messages = [
   ['A warm, local greeting for your day.', '为您的一天送上温暖的本地问候。', 'Một lời chào ấm áp, cục bộ cho ngày của bạn.'],
   // Opening transition — personalized greeting on a Berkeley campus scene.
   ['Hi, {name}.', '嗨，{name}。', 'Chào {name}.'],
+  ['Skip animation', '跳过动画', 'Bỏ qua hiệu ứng'],
   // Connector panels — Qoder CLI, Google Calendar, Gmail.
   ['Qoder CLI status: {status}', 'Qoder CLI 状态：{status}', 'Trạng thái Qoder CLI: {status}'],
   ['Google Calendar status: {status}', 'Google 日历状态：{status}', 'Trạng thái Google Calendar: {status}'],
@@ -1696,6 +1697,7 @@ const japaneseMessages = [
   ['A warm, local greeting for your day.', 'あなたの一日のための温かいローカルのあいさつ。'],
   // Opening transition — personalized greeting on a Berkeley campus scene.
   ['Hi, {name}.', 'こんにちは、{name}。'],
+  ['Skip animation', 'アニメーションをスキップ'],
   // Connector panels — Qoder CLI, Google Calendar, Gmail.
   ['Qoder CLI status: {status}', 'Qoder CLI ステータス：{status}'],
   ['Google Calendar status: {status}', 'Google カレンダー ステータス：{status}'],

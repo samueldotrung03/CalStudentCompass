@@ -2427,45 +2427,40 @@ dialog.addEventListener('close', () => {
   const overlay = document.getElementById('opening-overlay');
   if (!overlay) return;
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const skip = document.getElementById('opening-skip');
+  const greeting = document.getElementById('greeting-text');
+  skip.textContent = t('Skip animation');
 
-  // Update the greeting once workspace data is available.
   function updateGreeting() {
-    const greetingEl = document.getElementById('greeting-text');
-    if (!greetingEl) return;
-    const profile = selectedProfile();
-    const name = profile?.name;
-    if (name) greetingEl.textContent = t('Hi, {name}.', { name });
-    else greetingEl.textContent = 'Cal Student Compass';
+    const name = selectedProfile()?.name;
+    greeting.textContent = name ? t('Hi, {name}.', { name }) : 'Cal Student Compass';
   }
 
-  // Dismiss the overlay with a smooth fade-out.
-  function dismissOverlay() {
-    if (overlay.classList.contains('fade-out')) return;
-    overlay.classList.add('fade-out');
-    const duration = prefersReducedMotion ? 150 : 600;
-    setTimeout(() => {
-      overlay.hidden = true;
-      overlay.remove();
-    }, duration);
-  }
-
-  // Update greeting when data arrives, then dismiss after a hold period.
-  updateGreeting();
-  if (!prefersReducedMotion) overlay.classList.add('is-walking');
-  const holdMs = prefersReducedMotion ? 800 : 4300;
-  setTimeout(dismissOverlay, holdMs);
-
-  // If data loads before the timer fires, refresh the greeting with the real name.
   const observer = new MutationObserver(() => {
     if (state.data) {
       updateGreeting();
       observer.disconnect();
     }
   });
+  let fadeTimer;
+
+  function finishOpening() {
+    const restoreFocus = overlay.contains(document.activeElement);
+    clearTimeout(holdTimer);
+    clearTimeout(fadeTimer);
+    observer.disconnect();
+    overlay.remove();
+    if (restoreFocus) main.focus();
+  }
+
+  updateGreeting();
   observer.observe(document.body, { childList: true, subtree: true });
-  // Safety: stop observing after the overlay is gone.
-  setTimeout(() => observer.disconnect(), holdMs + 1000);
+  overlay.classList.add('is-walking');
+  const holdTimer = setTimeout(() => {
+    overlay.classList.add('fade-out');
+    fadeTimer = setTimeout(finishOpening, 600);
+  }, 4300);
+  skip.addEventListener('click', finishOpening, { once: true });
 })();
 
 reloadData().catch(() => { /* The initial failure is rendered with a retry action. */ });

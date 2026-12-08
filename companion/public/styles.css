@@ -525,7 +525,11 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --duration-instant: 0ms; --duration-quick: 0ms; --duration-smooth: 0ms; --duration-slow: 0ms; }
-  *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0ms !important; scroll-behavior: auto !important; }
+  /* The opening has its own Skip animation control. */
+  :not(:where(.opening-overlay, .opening-overlay *)),
+  :not(:where(.opening-overlay, .opening-overlay *))::before,
+  :not(:where(.opening-overlay, .opening-overlay *))::after { animation-duration: 0ms !important; }
   .button:active:not(:disabled) { transform: none; }
 }
 @media (forced-colors: active) {
@@ -620,7 +624,6 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
 
 .opening-overlay.fade-out {
   animation: overlay-fade-out 0.6s ease-in-out forwards;
-  pointer-events: none;
 }
 @keyframes overlay-fade-out {
   from { opacity: 1; }
@@ -646,11 +649,11 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
   .opening-overlay .greeting { margin-top: 18vh; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .opening-overlay.is-walking .scene-bg,
-  .opening-overlay .greeting,
-  .opening-overlay.fade-out .greeting { animation: none; }
-  .opening-overlay.fade-out { animation-duration: 0.15s; }
+.opening-overlay .opening-skip {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: max(20px, env(safe-area-inset-bottom));
+  inset-inline-end: clamp(20px, 4vw, 56px);
 }
 
 /* Connector data panels */
