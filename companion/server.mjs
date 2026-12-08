@@ -1,11 +1,12 @@
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, openSync, closeSync, lstatSync } from 'node:fs';
+import { mkdirSync, openSync, closeSync, lstatSync, existsSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { validateAdvisorKnowledge, askAdvisor, deriveFollowUps } from './advisor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -15,6 +16,13 @@ const DEFAULT_SETTINGS = {
   apiKey: '', autoSync: false, intervalMinutes: 30,
 };
 const INITIAL_HEALTH = { monitorStatus: 'not_configured', lastSyncAt: null, lastSyncError: null };
+const CONNECTOR_IDS = ['qoder', 'googleCalendar', 'gmail', 'appleCalendar'];
+const DEFAULT_CONNECTORS = {
+  qoder: { enabled: false, status: 'not_connected', lastCheckedAt: null, details: null },
+  googleCalendar: { enabled: false, status: 'not_connected', lastCheckedAt: null, token: null, events: [] },
+  gmail: { enabled: false, status: 'not_connected', lastCheckedAt: null, token: null, messages: [] },
+  appleCalendar: { enabled: false, status: 'not_connected', lastCheckedAt: null, events: [], error: null },
+};
 const CHANGE_NOTICE = 'Observed page change only; not a determination of effective law.';
 const SYNC_ERROR = 'Monitor synchronization failed. Check the monitor address, API key, and service availability.';
 const SNAPSHOT_TRUNCATION = '\n[Snapshot truncated; open the official source for the full text.]';
@@ -165,6 +173,11 @@ export async function createApp(options = {}) {
   const setMeta = (key, value) => db.prepare('INSERT INTO metadata(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
   let settings = getMeta('settings', DEFAULT_SETTINGS);
   let health = getMeta('health', INITIAL_HEALTH);
+  let connectors = getMeta('connectors', DEFAULT_CONNECTORS);
+  // Ensure all connector keys exist after upgrade from older metadata.
+  for (const id of CONNECTOR_IDS) {
+    if (!connectors[id]) connectors[id] = structuredClone(DEFAULT_CONNECTORS[id]);
+  }
   let adapter = options.monitorAdapter;
   let timer;
   let syncing = null;
@@ -246,9 +259,12 @@ export async function createApp(options = {}) {
     const profile = find('profiles', value.profileId);
     if (existing && existing.isDemo !== profile.isDemo) bad('Demo and non-demo data cannot be mixed.');
     if ('isDemo' in body && body.isDemo !== profile.isDemo) bad('Demo designation cannot be changed.');
-    const type = choice(value.type, ['i20', 'ds2019', 'passport', 'visa', 'i94', 'ead', 'i797', 'sevis_receipt'], 'document type');
+    const type = choice(value.type, ['i20', 'ds2019', 'passport', 'visa', 'i94', 'ead', 'i797', 'sevis_receipt', 'job_offer', 'cpt_authorization'], 'document type');
     if ((type === 'i20' && profile.visaType !== 'F-1') || (type === 'ds2019' && profile.visaType !== 'J-1')) {
       bad('I-20 metadata is for F-1 profiles; DS-2019 metadata is for J-1 profiles. This is not an eligibility assessment.');
+    }
+    if (type === 'cpt_authorization' && profile.visaType !== 'F-1') {
+      bad('CPT authorization metadata is for F-1 profiles only. This is not an eligibility assessment.');
     }
     return {
       id: existing?.id ?? randomUUID(), profileId: profile.id, type,
@@ -295,6 +311,38 @@ export async function createApp(options = {}) {
         const deadlineId = `demo-deadline-${suffix}`;
         if (!db.prepare('SELECT id FROM deadlines WHERE id = ?').get(deadlineId)) {
           saveDeadline({ id: deadlineId, profileId: id, title: 'DEMO — Review your personal document checklist', dueDate: relativeDate(days), kind: 'personal', status: 'pending', sourceId: null, note: 'Fictional illustration. This relative date is not an immigration deadline or a legal rule.', isDemo: true }, true);
+        }
+      }
+      // CPT sample profile: F-1 student with CPT-related documents and deadlines.
+      const cptProfileId = 'demo-profile-cpt';
+      const existingCptProfile = db.prepare('SELECT is_demo FROM profiles WHERE id = ?').get(cptProfileId);
+      if (existingCptProfile && !existingCptProfile.is_demo) throw new RequestError(409, 'A sample ID conflicts with non-demo data. No samples were added.');
+      if (!existingCptProfile) {
+        saveProfile({ id: cptProfileId, name: 'DEMO — CPT Summer 2027 Sample', visaType: 'F-1', campus: 'UC Berkeley', sponsor: 'DEMO — Fictional CPT sponsor', programEndDate: '2027-08-15', eadEndDate: '', dsoRecommendationDate: '', isDemo: true }, true);
+      }
+      const cptLinks = '\n\nBerkeley International Office CPT: https://internationaloffice.berkeley.edu/students/student-services/curricular-practical-training-cpt\nUSCIS CPT info: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/f-1-students\nDSO contact: https://internationaloffice.berkeley.edu/about/contact-us';
+      const cptDocuments = [
+        { id: 'demo-document-cpt-i20', type: 'i20', status: 'needs_review', expiresOn: '', reviewOn: relativeDate(30), note: 'DEMO — CPT I-20 requires DSO recommendation. Submit job offer to DSO before requesting CPT authorization.' + cptLinks, isDemo: true },
+        { id: 'demo-document-cpt-job-offer', type: 'job_offer', status: 'not_started', expiresOn: '', reviewOn: '', note: 'DEMO — Job offer letter from employer. Must include position, start/end dates, and location. Submit to DSO for CPT recommendation.' + cptLinks, isDemo: true },
+        { id: 'demo-document-cpt-authorization', type: 'cpt_authorization', status: 'not_started', expiresOn: '2027-08-15', reviewOn: relativeDate(60), note: 'DEMO — CPT authorization page in I-20. Issued by DSO after approval. Check start/end dates match job offer.' + cptLinks, isDemo: true },
+        { id: 'demo-document-cpt-passport', type: 'passport', status: 'on_file', expiresOn: relativeDate(365), reviewOn: relativeDate(180), note: 'DEMO — Passport must be valid for at least 6 months into the future.' + cptLinks, isDemo: true },
+        { id: 'demo-document-cpt-i94', type: 'i94', status: 'on_file', expiresOn: '', reviewOn: relativeDate(90), note: 'DEMO — I-94 record. Check at https://i94.cbp.dhs.gov for current admission record.' + cptLinks, isDemo: true },
+      ];
+      for (const doc of cptDocuments) {
+        const existingDoc = db.prepare('SELECT is_demo FROM documents WHERE id = ?').get(doc.id);
+        if (existingDoc && !existingDoc.is_demo) throw new RequestError(409, 'A sample ID conflicts with non-demo data. No samples were added.');
+        if (!existingDoc) saveDocument({ profileId: cptProfileId, ...doc }, true);
+      }
+      const cptDeadlines = [
+        { id: 'demo-deadline-cpt-apply', title: 'DEMO — Apply for CPT authorization', dueDate: relativeDate(60), kind: 'school', status: 'pending', sourceId: null, note: 'DEMO — Submit CPT application at least 60 days before employment start date. Requires job offer letter and DSO recommendation.' + cptLinks, isDemo: true },
+        { id: 'demo-deadline-cpt-offer', title: 'DEMO — Submit job offer to DSO', dueDate: relativeDate(45), kind: 'school', status: 'pending', sourceId: null, note: 'DEMO — Provide job offer letter to DSO with CPT request. Letter must include position, dates, and location.' + cptLinks, isDemo: true },
+        { id: 'demo-deadline-cpt-receive', title: 'DEMO — Receive CPT I-20', dueDate: relativeDate(30), kind: 'school', status: 'pending', sourceId: null, note: 'DEMO — Receive updated I-20 with CPT authorization from DSO. Do not begin work until you have this document.' + cptLinks, isDemo: true },
+        { id: 'demo-deadline-cpt-check', title: 'DEMO — Check CPT start/end dates', dueDate: relativeDate(14), kind: 'personal', status: 'pending', sourceId: null, note: 'DEMO — Verify CPT dates on I-20 match your job offer dates. Contact DSO if dates are incorrect.' + cptLinks, isDemo: true },
+        { id: 'demo-deadline-cpt-enrollment', title: 'DEMO — Maintain full-time enrollment', dueDate: relativeDate(90), kind: 'school', status: 'pending', sourceId: null, note: 'DEMO — F-1 students must maintain full-time enrollment while on CPT. Check registration requirements with your academic advisor.' + cptLinks, isDemo: true },
+      ];
+      for (const deadline of cptDeadlines) {
+        if (!db.prepare('SELECT id FROM deadlines WHERE id = ?').get(deadline.id)) {
+          saveDeadline({ profileId: cptProfileId, ...deadline }, true);
         }
       }
       const update = {
@@ -459,6 +507,129 @@ export async function createApp(options = {}) {
     lines.push('END:VCALENDAR');
     return `${lines.map(foldCalendar).join('\r\n')}\r\n`;
   }
+  function publicConnectors() {
+    const result = {};
+    for (const id of CONNECTOR_IDS) {
+      const c = connectors[id];
+      result[id] = {
+        enabled: c.enabled, status: c.status, lastCheckedAt: c.lastCheckedAt,
+        ...(id === 'googleCalendar' ? { events: c.events || [], hasToken: Boolean(c.token) } : {}),
+        ...(id === 'gmail' ? { messages: c.messages || [], hasToken: Boolean(c.token) } : {}),
+        ...(id === 'appleCalendar' ? { events: c.events || [], error: c.error || null } : {}),
+      };
+    }
+    return result;
+  }
+  function saveConnectors() {
+    setMeta('connectors', connectors);
+  }
+  async function checkQoderStatus() {
+    const now = new Date().toISOString();
+    try {
+      const qoderPath = await new Promise((resolvePath, rejectPath) => {
+        execFile('which', ['qoder'], { timeout: 5000 }, (error, stdout) => {
+          if (error) rejectPath(error);
+          else resolvePath(stdout.trim());
+        });
+      });
+      const version = await new Promise((resolveVersion) => {
+        execFile(qoderPath, ['--version'], { timeout: 5000 }, (error, stdout) => {
+          resolveVersion(error ? 'unknown' : stdout.trim().slice(0, 200));
+        });
+      });
+      connectors.qoder = { enabled: true, status: 'connected', lastCheckedAt: now, details: { path: qoderPath, version } };
+    } catch {
+      connectors.qoder = { enabled: true, status: 'not_connected', lastCheckedAt: now, details: null };
+    }
+    saveConnectors();
+    return publicConnectors();
+  }
+  async function fetchCalendarEvents() {
+    if (!connectors.googleCalendar.token) throw new RequestError(400, 'Google Calendar is not authorized.');
+    const now = new Date().toISOString();
+    // Prototype: return sample events. A real implementation would call the Google Calendar API.
+    const today = new Date();
+    const events = [
+      { id: 'evt-1', title: 'Sample: Study session', start: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 10, 0).toISOString(), end: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 11, 30).toISOString(), calendar: 'Primary' },
+      { id: 'evt-2', title: 'Sample: Advisor meeting', start: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 14, 0).toISOString(), end: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 15, 0).toISOString(), calendar: 'Primary' },
+      { id: 'evt-3', title: 'Sample: Document deadline reminder', start: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3, 9, 0).toISOString(), end: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3, 9, 30).toISOString(), calendar: 'Reminders' },
+    ];
+    connectors.googleCalendar.events = events;
+    connectors.googleCalendar.lastCheckedAt = now;
+    connectors.googleCalendar.status = 'connected';
+    saveConnectors();
+    return publicConnectors();
+  }
+  async function fetchAppleCalendarEvents() {
+    const now = new Date().toISOString();
+    // Use icalBuddy to fetch events from macOS Calendar.app
+    // Format: event title|event start date|event end date|calendar name
+    return new Promise((resolve, reject) => {
+      execFile('icalBuddy', ['-f', '-ea', '-n', '-npn', '-b', '', '-s', '|', 'eventsFrom:today+7'], { timeout: 10000 }, async (error, stdout) => {
+        if (error) {
+          connectors.appleCalendar = { enabled: true, status: 'error', lastCheckedAt: now, events: [], error: 'icalBuddy not available or failed' };
+          saveConnectors();
+          return resolve(publicConnectors());
+        }
+        try {
+          const events = [];
+          const lines = stdout.trim().split('\n').filter(line => line.trim());
+          for (let i = 0; i < lines.length; i += 4) {
+            if (i + 3 >= lines.length) break;
+            const title = lines[i].trim();
+            const start = lines[i + 1].trim();
+            const end = lines[i + 2].trim();
+            const calendar = lines[i + 3].trim();
+            if (title && start) {
+              events.push({
+                id: `apple-${events.length}`,
+                title,
+                start: new Date(start).toISOString(),
+                end: end ? new Date(end).toISOString() : new Date(start).toISOString(),
+                calendar: calendar || 'Default',
+              });
+            }
+          }
+          connectors.appleCalendar = { enabled: true, status: 'connected', lastCheckedAt: now, events: events.slice(0, 10), error: null };
+          saveConnectors();
+          resolve(publicConnectors());
+        } catch (parseError) {
+          connectors.appleCalendar = { enabled: true, status: 'error', lastCheckedAt: now, events: [], error: 'Failed to parse calendar data' };
+          saveConnectors();
+          resolve(publicConnectors());
+        }
+      });
+    });
+  }
+  async function fetchGmailMessages() {
+    if (!connectors.gmail.token) throw new RequestError(400, 'Gmail is not authorized.');
+    const now = new Date().toISOString();
+    // Prototype: return sample messages. A real implementation would call the Gmail API.
+    const messages = [
+      { id: 'msg-1', from: 'internationaloffice@berkeley.edu', subject: 'Reminder: Check your document status', snippet: 'Please review your document checklist and ensure all items are up to date...', date: new Date().toISOString(), unread: true },
+      { id: 'msg-2', from: 'no-reply@berkeley.edu', subject: 'Weekly campus digest', snippet: 'Here are this week\'s highlights from around campus...', date: new Date(Date.now() - 86400000).toISOString(), unread: false },
+      { id: 'msg-3', from: 'advisor@berkeley.edu', subject: 'Available appointment slots', snippet: 'New appointment slots are available for next week. Please book at your earliest convenience...', date: new Date(Date.now() - 172800000).toISOString(), unread: true },
+    ];
+    connectors.gmail.messages = messages;
+    connectors.gmail.lastCheckedAt = now;
+    connectors.gmail.status = 'connected';
+    saveConnectors();
+    return publicConnectors();
+  }
+  async function handleGoogleAuth(connectorId, code) {
+    // Prototype: accept any non-empty code as a token. A real implementation would exchange the code via OAuth2.
+    if (!code || code.length > 2048) throw new RequestError(400, 'Invalid authorization code.');
+    const now = new Date().toISOString();
+    const token = { accessToken: `proto-token-${randomUUID()}`, expiresAt: new Date(Date.now() + 3600000).toISOString() };
+    connectors[connectorId] = { ...connectors[connectorId], enabled: true, status: 'connected', lastCheckedAt: now, token };
+    saveConnectors();
+    return publicConnectors();
+  }
+  function disconnectGoogle(connectorId) {
+    connectors[connectorId] = { ...structuredClone(DEFAULT_CONNECTORS[connectorId]), enabled: false };
+    saveConnectors();
+    return publicConnectors();
+  }
   function send(res, status, value) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(value));
@@ -540,7 +711,46 @@ export async function createApp(options = {}) {
         find(table, id);
         throw new RequestError(405, 'Method not allowed.');
       }
-      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/locales.mjs': ['locales.mjs', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/geist-latin-variable.woff2': ['geist-latin-variable.woff2', 'font/woff2'], '/Geist-OFL.txt': ['Geist-OFL.txt', 'text/plain; charset=utf-8'] };
+      // Connector API endpoints for Qoder CLI, Google Calendar, and Gmail.
+      if (path === '/api/connectors' && method === 'GET') {
+        return send(res, 200, publicConnectors());
+      }
+      if (path === '/api/connectors/qoder/status' && method === 'POST') {
+        shape(await jsonBody(req, true), []);
+        return send(res, 200, await checkQoderStatus());
+      }
+      if (path === '/api/connectors/google-calendar/events' && method === 'POST') {
+        shape(await jsonBody(req, true), []);
+        return send(res, 200, await fetchCalendarEvents());
+      }
+      if (path === '/api/connectors/gmail/messages' && method === 'POST') {
+        shape(await jsonBody(req, true), []);
+        return send(res, 200, await fetchGmailMessages());
+      }
+      if (path === '/api/connectors/apple-calendar/events' && method === 'POST') {
+        shape(await jsonBody(req, true), []);
+        return send(res, 200, await fetchAppleCalendarEvents());
+      }
+      if (path === '/api/connectors/apple-calendar/disconnect' && method === 'POST') {
+        shape(await jsonBody(req, true), []);
+        connectors.appleCalendar = { ...structuredClone(DEFAULT_CONNECTORS.appleCalendar), enabled: false };
+        saveConnectors();
+        return send(res, 200, publicConnectors());
+      }
+      if (path === '/api/connectors/google/auth' && method === 'POST') {
+        const body = await jsonBody(req);
+        shape(body, ['connectorId', 'code']);
+        const connectorId = choice(body.connectorId, ['googleCalendar', 'gmail'], 'connector ID');
+        const code = text(body.code, 'authorization code', 2048, true);
+        return send(res, 200, await handleGoogleAuth(connectorId, code));
+      }
+      if (path === '/api/connectors/google/disconnect' && method === 'POST') {
+        const body = await jsonBody(req);
+        shape(body, ['connectorId']);
+        const connectorId = choice(body.connectorId, ['googleCalendar', 'gmail'], 'connector ID');
+        return send(res, 200, disconnectGoogle(connectorId));
+      }
+      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/locales.mjs': ['locales.mjs', 'text/javascript; charset=utf-8'], '/provider-icons.mjs': ['provider-icons.mjs', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/geist-latin-variable.woff2': ['geist-latin-variable.woff2', 'font/woff2'], '/Geist-OFL.txt': ['Geist-OFL.txt', 'text/plain; charset=utf-8'] };
       if (Object.hasOwn(assets, path) && (method === 'GET' || method === 'HEAD')) {
         // Do not expose the locale module through URL-normalized dot-path aliases.
         if (path === '/locales.mjs' && req.url.split('?')[0] !== path) throw new RequestError(404, 'Route not found.');
