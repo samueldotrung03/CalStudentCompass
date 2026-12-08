@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
+import { validateAdvisorKnowledge, askAdvisor, deriveFollowUps } from './advisor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 64 * 1024;
@@ -126,6 +127,8 @@ export async function createApp(options = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
   const sources = await catalog('sources.json', options.sources);
   const templates = await catalog('deadline-templates.json', options.templates);
+  const advisorKnowledge = validateAdvisorKnowledge(options.advisorKnowledge === undefined
+    ? JSON.parse(await readFile(join(HERE, 'data', 'advisor-knowledge.json'), 'utf8')) : options.advisorKnowledge);
   const sourceById = new Map(sources.map((source) => [source.id, source]));
   const dataDir = resolve(options.dataDir ?? process.env.ASSISTANT_DATA_DIR ?? join(homedir(), '.local', 'share', 'calstudent-assistant'));
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -143,6 +146,11 @@ export async function createApp(options = {}) {
         data TEXT NOT NULL, is_demo INTEGER NOT NULL, created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS deadline_profile ON deadlines(profile_id);
+      CREATE TABLE IF NOT EXISTS documents (
+        id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        data TEXT NOT NULL, is_demo INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS document_profile ON documents(profile_id);
       CREATE TABLE IF NOT EXISTS updates (
         id TEXT PRIMARY KEY, dedupe_key TEXT NOT NULL UNIQUE, data TEXT NOT NULL, is_demo INTEGER NOT NULL
       );
@@ -180,13 +188,17 @@ export async function createApp(options = {}) {
   const sourceStates = () => Object.fromEntries(db.prepare('SELECT source_id, data FROM source_states').all().map((row) => [row.source_id, JSON.parse(row.data)]));
   const bootstrap = () => {
     const states = sourceStates();
+    const deadlines = list('deadlines');
+    const documents = list('documents');
+    const updates = list('updates');
     return {
-      profiles: list('profiles'), deadlines: list('deadlines'),
+      profiles: list('profiles'), deadlines, documents,
       sources: sources.map((source) => {
         const state = states[source.id];
         return state ? { ...source, monitoring: { status: state.status, lastCheckedAt: state.lastCheckedAt, error: state.error } } : source;
       }),
-      templates, updates: list('updates'), settings: publicSettings(), health: { ...health }, today: localDate(),
+      templates, updates, advisorKnowledge, followUps: deriveFollowUps({ deadlines, documents, updates }),
+      settings: publicSettings(), health: { ...health }, today: localDate(),
     };
   };
   const monitor = async () => {
@@ -198,9 +210,16 @@ export async function createApp(options = {}) {
     shape(body, ['name', 'visaType', 'campus', 'sponsor', 'programEndDate', 'eadEndDate', 'dsoRecommendationDate', 'isDemo']);
     if ('isDemo' in body && body.isDemo !== (existing?.isDemo ?? false)) bad('Demo designation cannot be changed.');
     const value = { name: '', visaType: '', campus: '', sponsor: '', programEndDate: '', eadEndDate: '', dsoRecommendationDate: '', ...existing, ...body };
+    const visaType = choice(value.visaType, ['F-1', 'J-1'], 'visa type');
+    if (existing && visaType !== existing.visaType) {
+      const incompatibleType = visaType === 'F-1' ? 'ds2019' : 'i20';
+      if (db.prepare('SELECT data FROM documents WHERE profile_id = ?').all(existing.id).some((row) => JSON.parse(row.data).type === incompatibleType)) {
+        bad(`Cannot change visa type while this profile has ${incompatibleType === 'i20' ? 'I-20' : 'DS-2019'} metadata. Move that metadata to a compatible profile before changing visa type. No records were changed.`);
+      }
+    }
     return {
       id: existing?.id ?? randomUUID(), name: text(value.name, 'name', 200, true),
-      visaType: choice(value.visaType, ['F-1', 'J-1'], 'visa type'), campus: text(value.campus, 'campus', 200, true),
+      visaType, campus: text(value.campus, 'campus', 200, true),
       sponsor: text(value.sponsor, 'sponsor', 300), programEndDate: dateOnly(value.programEndDate, 'program end date', true),
       eadEndDate: dateOnly(value.eadEndDate, 'EAD end date', true),
       dsoRecommendationDate: dateOnly(value.dsoRecommendationDate, 'DSO recommendation date', true),
@@ -221,6 +240,28 @@ export async function createApp(options = {}) {
       note: text(value.note, 'note', 8000), isDemo: profile.isDemo,
     };
   }
+  function documentInput(body, existing) {
+    shape(body, ['profileId', 'type', 'status', 'expiresOn', 'reviewOn', 'note', 'isDemo']);
+    const value = { status: 'not_started', expiresOn: '', reviewOn: '', note: '', ...existing, ...body };
+    const profile = find('profiles', value.profileId);
+    if (existing && existing.isDemo !== profile.isDemo) bad('Demo and non-demo data cannot be mixed.');
+    if ('isDemo' in body && body.isDemo !== profile.isDemo) bad('Demo designation cannot be changed.');
+    const type = choice(value.type, ['i20', 'ds2019', 'passport', 'visa', 'i94', 'ead', 'i797', 'sevis_receipt'], 'document type');
+    if ((type === 'i20' && profile.visaType !== 'F-1') || (type === 'ds2019' && profile.visaType !== 'J-1')) {
+      bad('I-20 metadata is for F-1 profiles; DS-2019 metadata is for J-1 profiles. This is not an eligibility assessment.');
+    }
+    return {
+      id: existing?.id ?? randomUUID(), profileId: profile.id, type,
+      status: choice(value.status, ['not_started', 'in_progress', 'on_file', 'needs_review'], 'document status'),
+      expiresOn: dateOnly(value.expiresOn, 'expiration date', true), reviewOn: dateOnly(value.reviewOn, 'review date', true),
+      note: text(value.note, 'note', 2000), isDemo: profile.isDemo,
+    };
+  }
+  function saveDocument(value, insert = false) {
+    if (insert) db.prepare('INSERT INTO documents(id, profile_id, data, is_demo) VALUES (?, ?, ?, ?)').run(value.id, value.profileId, JSON.stringify(value), Number(value.isDemo));
+    else db.prepare('UPDATE documents SET profile_id = ?, data = ? WHERE id = ?').run(value.profileId, JSON.stringify(value), value.id);
+    return value;
+  }
   function saveProfile(value, insert = false) {
     if (insert) db.prepare('INSERT INTO profiles(id, data, is_demo) VALUES (?, ?, ?)').run(value.id, JSON.stringify(value), Number(value.isDemo));
     else db.prepare('UPDATE profiles SET data = ? WHERE id = ?').run(JSON.stringify(value), value.id);
@@ -236,8 +277,20 @@ export async function createApp(options = {}) {
     transaction(() => {
       for (const [suffix, visaType, days] of [['f1', 'F-1', 7], ['j1', 'J-1', 14]]) {
         const id = `demo-profile-${suffix}`;
-        if (!db.prepare('SELECT id FROM profiles WHERE id = ?').get(id)) {
+        const existingProfile = db.prepare('SELECT is_demo FROM profiles WHERE id = ?').get(id);
+        if (existingProfile && !existingProfile.is_demo) throw new RequestError(409, 'A sample ID conflicts with non-demo data. No samples were added.');
+        if (!existingProfile) {
           saveProfile({ id, name: `DEMO — Fictional ${visaType} Student`, visaType, campus: 'UC Berkeley', sponsor: 'DEMO — Fictional sponsor', programEndDate: '', eadEndDate: '', dsoRecommendationDate: '', isDemo: true }, true);
+        }
+        for (const type of suffix === 'f1' ? ['i20', 'passport'] : ['ds2019']) {
+          const documentId = `demo-document-${suffix}-${type}`;
+          const existingDocument = db.prepare('SELECT is_demo FROM documents WHERE id = ?').get(documentId);
+          if (existingDocument && !existingDocument.is_demo) throw new RequestError(409, 'A sample ID conflicts with non-demo data. No samples were added.');
+          if (!existingDocument) saveDocument({
+            id: documentId, profileId: id, type, status: type === 'passport' ? 'on_file' : 'needs_review',
+            expiresOn: type === 'passport' ? relativeDate(180) : '', reviewOn: relativeDate(days),
+            note: 'DEMO — Fictional metadata only; no document or identifier is stored. These illustrative dates are personal planning examples, not legal deadlines or rules.', isDemo: true,
+          }, true);
         }
         const deadlineId = `demo-deadline-${suffix}`;
         if (!db.prepare('SELECT id FROM deadlines WHERE id = ?').get(deadlineId)) {
@@ -436,6 +489,13 @@ export async function createApp(options = {}) {
         res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="calstudent-deadlines.ics"' });
         return res.end(output);
       }
+      if (path === '/api/advisor/ask' && method === 'POST') {
+        const body = await jsonBody(req);
+        shape(body, ['question', 'profileId']);
+        const question = text(body.question, 'question', 1000, true);
+        const profile = body.profileId === null ? null : find('profiles', body.profileId);
+        return send(res, 200, askAdvisor(question, profile, advisorKnowledge));
+      }
       if (path === '/api/settings' && method === 'POST') return send(res, 200, await updateSettings(await jsonBody(req)));
       if (path === '/api/sync' && method === 'POST') {
         shape(await jsonBody(req, true), []);
@@ -449,20 +509,23 @@ export async function createApp(options = {}) {
       if (path === '/api/demo/clear' && method === 'POST') {
         shape(await jsonBody(req, true), []);
         transaction(() => {
-          db.exec('DELETE FROM deadlines WHERE is_demo = 1; DELETE FROM updates WHERE is_demo = 1; DELETE FROM profiles WHERE is_demo = 1;');
+          db.exec('DELETE FROM documents WHERE is_demo = 1; DELETE FROM deadlines WHERE is_demo = 1; DELETE FROM updates WHERE is_demo = 1; DELETE FROM profiles WHERE is_demo = 1;');
         });
         return send(res, 200, bootstrap());
       }
       if (path === '/api/profiles' && method === 'POST') return send(res, 201, saveProfile(profileInput(await jsonBody(req)), true));
       if (path === '/api/deadlines' && method === 'POST') return send(res, 201, saveDeadline(deadlineInput(await jsonBody(req)), true));
-      const match = /^\/api\/(profiles|deadlines|updates)\/([^/]+)$/.exec(path);
+      if (path === '/api/documents' && method === 'POST') return send(res, 201, saveDocument(documentInput(await jsonBody(req)), true));
+      const match = /^\/api\/(profiles|deadlines|documents|updates)\/([^/]+)$/.exec(path);
       if (match) {
         const [, table, id] = match;
-        const existing = find(table, id);
         if (method === 'PATCH') {
           const body = await jsonBody(req);
+          // Read, validate and save without yielding to another mutation.
+          const existing = find(table, id);
           if (table === 'profiles') return send(res, 200, saveProfile(profileInput(body, existing)));
           if (table === 'deadlines') return send(res, 200, saveDeadline(deadlineInput(body, existing)));
+          if (table === 'documents') return send(res, 200, saveDocument(documentInput(body, existing)));
           shape(body, ['status']);
           existing.status = choice(body.status, ['reviewed', 'unreviewed'], 'review status');
           db.prepare('UPDATE updates SET data = ? WHERE id = ?').run(JSON.stringify(existing), id);
@@ -470,13 +533,17 @@ export async function createApp(options = {}) {
         }
         if (method === 'DELETE' && table !== 'updates') {
           shape(await jsonBody(req, true), []);
+          find(table, id);
           db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
           return send(res, 200, { deleted: true });
         }
+        find(table, id);
         throw new RequestError(405, 'Method not allowed.');
       }
-      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'] };
+      const assets = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/locales.mjs': ['locales.mjs', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/geist-latin-variable.woff2': ['geist-latin-variable.woff2', 'font/woff2'], '/Geist-OFL.txt': ['Geist-OFL.txt', 'text/plain; charset=utf-8'] };
       if (Object.hasOwn(assets, path) && (method === 'GET' || method === 'HEAD')) {
+        // Do not expose the locale module through URL-normalized dot-path aliases.
+        if (path === '/locales.mjs' && req.url.split('?')[0] !== path) throw new RequestError(404, 'Route not found.');
         const [name, contentType] = assets[path];
         let contents;
         try {

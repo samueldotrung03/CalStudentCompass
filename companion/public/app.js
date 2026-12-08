@@ -1,8 +1,15 @@
+import { SUPPORTED_LOCALES, CATALOGS, normalizeLocale, translate } from '/locales.mjs';
+
 const $ = (selector) => document.querySelector(selector);
 const main = $('#main');
 const dialog = $('#form-dialog');
-const routes = new Set(['overview', 'tasks', 'updates', 'sources', 'profiles', 'settings']);
+const routes = new Set(['overview', 'tasks', 'documents', 'advisor', 'updates', 'sources', 'profiles', 'settings']);
 const campuses = ['UC Berkeley', 'UC Davis', 'UC Irvine', 'UCLA', 'UC Merced', 'UC Riverside', 'UC San Diego', 'UC San Francisco', 'UC Santa Barbara', 'UC Santa Cruz'];
+const languageKey = 'calstudent-compass.language';
+let language = 'en';
+let languageStorageAvailable = true;
+try { language = normalizeLocale(localStorage.getItem(languageKey)); }
+catch { languageStorageAvailable = false; }
 const state = {
   data: null,
   selected: '',
@@ -13,20 +20,35 @@ const state = {
   syncing: false,
   demoBusy: false,
   settingsDraft: null,
+  settingsSaving: false,
+  settingsError: null,
   taskStatus: 'pending',
   taskQuery: '',
   updateStatus: 'unreviewed',
   sourceVisa: '',
   sourceScope: 'relevant',
   sourceQuery: '',
+  documentStatus: 'all',
+  recordTarget: null,
+  advisor: { question: '', submitted: '', result: null, error: null, busy: false },
 };
 let toastTimer;
+let toastMessage = null;
+let announcement = null;
+let globalError = null;
 let fieldNumber = 0;
 let refreshSequence = 0;
 let lastDialogOpener = null;
 let dialogBusy = false;
+let advisorSequence = 0;
+const t = (message, params = {}) => translate(language, message, params);
+const routeLabels = { overview: 'Overview', tasks: 'Tasks', documents: 'Documents', advisor: 'Advisor', updates: 'Change inbox', sources: 'Official sources', profiles: 'People', settings: 'Settings' };
+// Only catalog-allowlisted, app-authored knowledge copy is eligible for translation.
+// Never use this on source titles/excerpts/URLs, user notes or saved document values.
+const knowledgeCopy = (value) => typeof value === 'string' && Object.hasOwn(CATALOGS.en, value) ? t(value) : value;
 
 // All API and user text is inserted as text nodes, never parsed as markup.
+// Translation is explicit at owned-copy call sites, never in this generic factory.
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -58,11 +80,11 @@ function externalLink(text, url, className = '') {
     if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Unsupported URL');
     return el('a', { text, href: parsed.href, target: '_blank', rel: 'noopener noreferrer', className });
   } catch {
-    return el('span', { text: `${text} (link unavailable)`, className: 'muted' });
+    return el('span', { text: t('{text} (link unavailable)', { text }), className: 'muted' });
   }
 }
 function tag(text, style = '') { return el('span', { className: `tag ${style}`, text }); }
-function sampleTag(item) { return item?.isDemo ? tag('SAMPLE DATA', 'sample') : null; }
+function sampleTag(item) { return item?.isDemo ? tag(t('SAMPLE DATA'), 'sample') : null; }
 function actions(...items) { return el('div', { className: 'actions' }, items); }
 function notice(text, style = '') { return el('div', { className: `notice ${style}` }, el('p', { text })); }
 function pageHeader(title, description, action, eyebrow) {
@@ -84,19 +106,86 @@ function emptyState(title, description, controls = [], symbol = '+') {
   ]);
 }
 function formError() { return el('div', { className: 'form-error', role: 'alert', hidden: true }); }
-function errorMessage(error) { return error instanceof Error ? error.message : String(error); }
-function showFormError(node, error) { node.textContent = errorMessage(error); node.hidden = false; node.scrollIntoView({ block: 'nearest' }); }
-function announce(text) { $('#announcer').textContent = text; }
-function toast(text) {
-  clearTimeout(toastTimer);
-  $('#toast').textContent = text;
-  $('#toast').hidden = false;
-  toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
+function uiError(message, params = {}) { return Object.assign(new Error(message), { uiMessage: message, uiParams: params }); }
+function errorMessage(error) {
+  if (!error?.uiMessage) return error instanceof Error ? error.message : String(error);
+  const params = Object.fromEntries(Object.entries(error.uiParams).map(([key, value]) => [key, value instanceof Error ? errorMessage(value) : value]));
+  return t(error.uiMessage, params);
 }
-function showGlobalError(error) {
+function formErrorMessage(error) { return error?.uiMessage ? errorMessage(error) : t('Could not save: {message}', { message: errorMessage(error) }); }
+function showFormError(node, error) {
+  node.textContent = formErrorMessage(error);
+  node.hidden = false;
+  node.scrollIntoView({ block: 'nearest' });
+}
+// These two channels only receive app-authored message keys; params remain opaque.
+function announce(message, params = {}) {
+  announcement = { message, params };
+  $('#announcer').textContent = t(message, params);
+}
+function toast(message, params = {}) {
+  clearTimeout(toastTimer);
+  toastMessage = { message, params };
+  $('#toast').textContent = t(message, params);
+  $('#toast').hidden = false;
+  toastTimer = setTimeout(() => { $('#toast').hidden = true; toastMessage = null; }, 5000);
+}
+function renderGlobalError() {
   const box = $('#global-error');
-  box.replaceChildren(el('span', { text: errorMessage(error) }), button('Retry loading', () => reloadData(), 'small'));
+  if (!globalError) { box.hidden = true; return; }
+  box.replaceChildren(el('span', { text: t('Something went wrong: {message}', { message: errorMessage(globalError) }) }), button(t('Retry loading'), () => reloadData(), 'small'));
   box.hidden = false;
+}
+function showGlobalError(error) { globalError = error; renderGlobalError(); }
+
+// Update only explicitly identified shell copy. Keep icons, counts and listeners.
+function shellText(selector, message) {
+  const node = $(selector);
+  if (!node) return;
+  const label = node.querySelector(':scope > .nav-label');
+  if (label) { label.textContent = t(message); return; }
+  const text = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+  if (text) text.textContent = t(message);
+}
+function renderShell() {
+  document.documentElement.lang = language;
+  document.title = `${t(routeLabels[state.route])} · Cal Student Compass`;
+  $('meta[name="description"]')?.setAttribute('content', t('An independent, local planning workspace for F-1 and J-1 students and friends. Berkeley-first, with room for your own campus requirements.'));
+  shellText('.skip-link', 'Skip to workspace');
+  $('.sidebar')?.setAttribute('aria-label', t('Workspace navigation'));
+  $('.brand')?.setAttribute('aria-label', t('Cal Student Compass overview'));
+  shellText('.sidebar-caption', 'YOUR LOCAL WORKSPACE');
+  $('.navigation')?.setAttribute('aria-label', t('Main'));
+  for (const [route, label] of Object.entries(routeLabels)) shellText(`[data-route="${route}"]`, label);
+  shellText('.sidebar-bottom .local-label', 'Local planning, shared care');
+  shellText('.sidebar-bottom p', 'Independent of UC Berkeley and the University of California.');
+  shellText('.workspace-label', 'STUDENT PLANNING');
+  shellText('.workspace-label .muted', '/ Berkeley-first');
+  shellText('label[for="profile-select"]', 'Viewing');
+  shellText('#sample-banner strong', 'SAMPLE DATA');
+  shellText('#sample-banner div > span', 'Fictional profiles and history are labeled. Sample page changes are not live government changes.');
+  shellText('#clear-demo', 'Remove samples');
+  shellText('.app-footer p:first-child', 'Independent planning tool, not legal advice. Confirm with your DSO or J-1 sponsor.');
+  shellText('.app-footer p:nth-child(2)', 'Reminders appear in this app only while your device and service run. Export a calendar to set up external reminders.');
+  if (toastMessage) $('#toast').textContent = t(toastMessage.message, toastMessage.params);
+  if (announcement) $('#announcer').textContent = t(announcement.message, announcement.params);
+  renderGlobalError();
+}
+function switchLanguage(value) {
+  language = normalizeLocale(value);
+  try { localStorage.setItem(languageKey, language); languageStorageAvailable = true; }
+  catch { languageStorageAvailable = false; }
+  // A render is local only: keep route, filters, selected profile and the draft.
+  render();
+  $('#interface-language')?.focus();
+  announce('Language changed to {language}.', { language: SUPPORTED_LOCALES.find((locale) => locale.code === language)?.label });
+}
+function syncDialogAccent() {
+  if (!dialog.open) return;
+  main.querySelectorAll('.button.primary').forEach((node) => {
+    node.classList.remove('primary');
+    node.dataset.dialogPrimary = 'true';
+  });
 }
 
 async function api(path, { method = 'GET', body, timeout = 45000 } = {}) {
@@ -112,18 +201,18 @@ async function api(path, { method = 'GET', body, timeout = 45000 } = {}) {
     const text = await response.text();
     let result = null;
     try { if (text) result = JSON.parse(text); }
-    catch { throw new Error(response.ok ? 'The local service returned an unreadable response.' : `The local service returned HTTP ${response.status}.`); }
-    if (!response.ok) throw new Error(typeof result?.error === 'string' ? result.error : `Request failed (HTTP ${response.status}).`);
+    catch { throw response.ok ? uiError('The local service returned an unreadable response.') : uiError('The local service returned HTTP {status}.', { status: response.status }); }
+    if (!response.ok) throw typeof result?.error === 'string' ? new Error(result.error) : uiError('Request failed (HTTP {status}).', { status: response.status });
     return result;
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('The local service took too long to respond. Check that it is running before trying again.');
-    if (error instanceof TypeError) throw new Error('Cannot reach the local service. Keep it running and try again.');
+    if (error.name === 'AbortError') throw uiError('The local service took too long to respond. Check that it is running before trying again.');
+    if (error instanceof TypeError) throw uiError('Cannot reach the local service. Keep it running and try again.');
     throw error;
   } finally { clearTimeout(timer); }
 }
 function validateBootstrap(data) {
   if (!data || !['profiles', 'deadlines', 'sources', 'templates', 'updates'].every((key) => Array.isArray(data[key])) || !data.settings || !data.health || !isDate(data.today)) {
-    throw new Error('The local service returned incomplete workspace data. Please check the companion service and retry.');
+    throw uiError('The local service returned incomplete workspace data. Please check the companion service and retry.');
   }
   return data;
 }
@@ -133,18 +222,21 @@ async function reloadData() {
   try {
     const data = validateBootstrap(await api('/api/bootstrap'));
     if (sequence !== refreshSequence) return;
+    const previousContext = advisorContext();
     state.data = data;
     state.loading = false;
     state.loadError = '';
     state.refreshError = '';
     if (!data.profiles.some((profile) => profile.id === state.selected)) state.selected = '';
+    if (previousContext !== advisorContext()) resetAdvisorContext();
+    globalError = null;
     $('#global-error').hidden = true;
     render();
   } catch (error) {
     if (sequence !== refreshSequence) return;
     state.loading = false;
-    if (state.data) state.refreshError = errorMessage(error);
-    else state.loadError = errorMessage(error);
+    if (state.data) state.refreshError = error;
+    else state.loadError = error;
     render();
     throw error;
   }
@@ -153,18 +245,39 @@ async function mutate(path, method, body = {}, onSaved) {
   await api(path, { method, body });
   onSaved?.();
   try { await reloadData(); }
-  catch { showGlobalError(`Your change was saved, but the workspace could not refresh. ${state.refreshError} Reload before making the same change again.`); }
+  catch { showGlobalError(uiError('Your change was saved, but the workspace could not refresh. {error} Reload before making the same change again.', { error: state.refreshError })); }
 }
 function endpoint(collection, id) { return `/api/${collection}/${encodeURIComponent(id)}`; }
 function routeFromHash() { const value = location.hash.slice(1); return routes.has(value) ? value : 'overview'; }
 function go(route) {
-  if (state.route === route) { render(); main.focus(); }
+  if (state.route === route) { render(); if (!focusRecordTarget()) main.focus(); }
   else location.hash = route;
 }
-function selectedProfile() { return state.data.profiles.find((profile) => profile.id === state.selected); }
+function selectedProfile() { return state.data?.profiles.find((profile) => profile.id === state.selected); }
+function advisorContext() { return JSON.stringify([state.selected, selectedProfile() || null]); }
+function resetAdvisorContext() {
+  ++advisorSequence;
+  // Retain the unsaved question, but never an answer or request from another context.
+  state.advisor = { question: state.advisor.question, submitted: '', result: null, error: null, busy: false };
+}
+function setSelectedProfile(id) {
+  if (state.selected !== id) {
+    state.selected = id;
+    state.recordTarget = null;
+    resetAdvisorContext();
+  }
+}
+function focusRecordTarget() {
+  if (state.recordTarget?.route !== state.route) return false;
+  const row = [...main.querySelectorAll('[data-record-id]')].find((node) => node.dataset.recordId === String(state.recordTarget.id));
+  if (!row) return false;
+  row.focus();
+  row.scrollIntoView({ block: 'center' });
+  return true;
+}
 function scopedProfiles() { return state.selected ? state.data.profiles.filter((profile) => profile.id === state.selected) : state.data.profiles; }
 function profileFor(id) { return state.data.profiles.find((profile) => profile.id === id); }
-function profileName(id) { return profileFor(id)?.name || 'Unknown profile'; }
+function profileName(id) { return profileFor(id)?.name || t('Unknown profile'); }
 function sourceFor(id) { return state.data.sources.find((source) => source.id === id); }
 function scopedDeadlines() { return state.data.deadlines.filter((item) => !state.selected || item.profileId === state.selected); }
 function isDate(value) {
@@ -185,35 +298,35 @@ function localDate(value) {
 }
 function dateLabel(value, options = {}) {
   const date = localDate(value);
-  return date ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', ...options }).format(date) : 'Not set';
+  return date ? new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', year: 'numeric', ...options }).format(date) : t('Not set');
 }
 function timeLabel(value) {
-  if (!value) return 'Never';
+  if (!value) return t('Never');
   if (isDate(value)) return dateLabel(value);
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unknown time' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.getTime()) ? t('Unknown time') : new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 function relativeDue(item) {
-  if (item.status === 'completed') return 'Completed';
-  if (!isDate(item.dueDate)) return 'Date needs review';
+  if (item.status === 'completed') return t('Completed');
+  if (!isDate(item.dueDate)) return t('Date needs review');
   const today = state.data.today;
-  if (item.dueDate < today) return 'Overdue';
-  if (item.dueDate === today) return 'Due today';
+  if (item.dueDate < today) return t('Overdue');
+  if (item.dueDate === today) return t('Due today');
   const days = Math.round((localDate(item.dueDate) - localDate(today)) / 86400000);
-  return days === 1 ? 'Due tomorrow' : `In ${days} days`;
+  return days === 1 ? t('Due tomorrow') : t('In {count} days', { count: days });
 }
 function sortedDeadlines(items) {
   return [...items].sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed') || String(a.dueDate).localeCompare(String(b.dueDate)) || String(a.title).localeCompare(String(b.title)));
 }
 function calendarLink() {
-  const calendar = link('Export calendar', `/api/calendar.ics${state.selected ? `?profileId=${encodeURIComponent(state.selected)}` : ''}`, 'small');
+  const calendar = link(t('Export calendar'), `/api/calendar.ics${state.selected ? `?profileId=${encodeURIComponent(state.selected)}` : ''}`, 'small');
   calendar.setAttribute('download', 'cal-student-compass.ics');
   return calendar;
 }
 function campusWarning() {
   const people = scopedProfiles();
   return people.some((profile) => profile.campus !== 'UC Berkeley')
-    ? notice('Berkeley campus guidance only; add/confirm your campus requirements. Federal and shared guidance may still apply. Other UC campus-specific guidance is not supported yet.', 'warning') : null;
+    ? notice(t('Berkeley campus guidance only; add/confirm your campus requirements. Federal and shared guidance may still apply. Other UC campus-specific guidance is not supported yet.'), 'warning') : null;
 }
 function visaRelevant(source, profile) {
   return !source.visaTypes?.length || source.visaTypes.includes(profile.visaType);
@@ -226,53 +339,55 @@ function sourceRelevant(source) {
 function scopedUpdates() {
   return state.data.updates.filter((update) => {
     const source = sourceFor(update.sourceId);
-    return !source || sourceRelevant(source);
+    // A global feed link can open its exact change without silently switching people.
+    return (state.recordTarget?.route === 'updates' && state.recordTarget.id === update.id) || !source || sourceRelevant(source);
   }).sort((a, b) => String(b.detectedAt).localeCompare(String(a.detectedAt)));
 }
 function monitorLabel() {
-  return { connected: 'Connected', error: 'Connection error', not_configured: 'Not connected' }[state.data.health.monitorStatus] || 'Not connected';
+  return { connected: t('Connected'), error: t('Connection error'), not_configured: t('Not connected') }[state.data.health.monitorStatus] || t('Not connected');
 }
 
 function render() {
   const data = state.data;
+  renderShell();
   main.setAttribute('aria-busy', String(state.loading));
-  document.title = `${({ overview: 'Overview', tasks: 'Tasks', updates: 'Change inbox', sources: 'Official sources', profiles: 'People', settings: 'Settings' })[state.route]} · Cal Student Compass`;
   document.querySelectorAll('[data-route]').forEach((node) => {
     if (node.dataset.route === state.route) node.setAttribute('aria-current', 'page');
     else node.removeAttribute('aria-current');
   });
   const selector = $('#profile-select');
-  selector.replaceChildren(el('option', { value: '', text: 'All people' }));
-  if (data) for (const profile of data.profiles) selector.append(el('option', { value: profile.id, text: `${profile.name} · ${profile.visaType}${profile.isDemo ? ' · SAMPLE' : ''}` }));
+  selector.replaceChildren(el('option', { value: '', text: t('All people') }));
+  if (data) for (const profile of data.profiles) selector.append(el('option', { value: profile.id, text: `${profile.name} · ${profile.visaType}${profile.isDemo ? ` · ${t('SAMPLE')}` : ''}` }));
   selector.value = state.selected;
   selector.disabled = !data || !data.profiles.length;
-  const hasDemo = data && ['profiles', 'deadlines', 'updates'].some((key) => data[key].some((item) => item.isDemo));
+  const hasDemo = data && hasSampleData();
   $('#sample-banner').hidden = !hasDemo;
   $('#clear-demo').disabled = state.demoBusy;
   $('#task-count').textContent = data ? String(scopedDeadlines().filter((item) => item.status === 'pending').length) : '';
   $('#update-count').textContent = data ? String(scopedUpdates().filter((item) => item.status === 'unreviewed').length) : '';
   if (!data && state.loading) {
-    main.replaceChildren(el('div', { className: 'loading-state', role: 'status' }, [el('span', { className: 'spinner', 'aria-hidden': 'true' }), 'Loading your workspace…']));
+    main.replaceChildren(el('div', { className: 'loading-state', role: 'status' }, [el('span', { className: 'spinner', 'aria-hidden': 'true' }), t('Loading your workspace…')]));
     return;
   }
   if (!data) {
-    main.replaceChildren(pageHeader('Your workspace is not available yet', 'Cal Student Compass needs its local companion service to load real records.'), panel('Could not load workspace', '', emptyState('Let’s reconnect', state.loadError || 'No workspace data was returned.', [button('Retry loading', () => reloadData(), 'primary')], '↻')), notice('No data was created. Keep the local companion service running, then retry. The source-monitoring service is separate and can be connected later.'));
+    main.replaceChildren(pageHeader(t('Your workspace is not available yet'), t('Cal Student Compass needs its local companion service to load real records.')), panel(t('Could not load workspace'), '', emptyState(t('Let’s reconnect'), state.loadError ? errorMessage(state.loadError) : t('No workspace data was returned.'), [button(t('Retry loading'), () => reloadData(), 'primary')], '↻')), notice(t('No data was created. Keep the local companion service running, then retry. The source-monitoring service is separate and can be connected later.')));
     return;
   }
-  const renderers = { overview: renderOverview, tasks: renderTasks, updates: renderUpdates, sources: renderSources, profiles: renderProfiles, settings: renderSettings };
+  const renderers = { overview: renderOverview, tasks: renderTasks, documents: renderDocuments, advisor: renderAdvisor, updates: renderUpdates, sources: renderSources, profiles: renderProfiles, settings: renderSettings };
   main.replaceChildren();
-  if (state.refreshError) main.append(notice(`Could not refresh: ${state.refreshError} Displayed records may be out of date.`, 'error'));
+  if (state.refreshError) main.append(notice(t('Could not refresh: {error} Displayed records may be out of date.', { error: errorMessage(state.refreshError) }), 'error'));
   main.append(renderers[state.route]());
+  syncDialogAccent();
 }
 
 function addDeadlineButton() {
-  return button('+ Add task', () => state.data.profiles.length ? openDeadlineDialog() : openProfileDialog(), 'primary');
+  return button(t('+ Add task'), () => state.data.profiles.length ? openDeadlineDialog() : openProfileDialog(), state.data.profiles.length ? 'primary' : '');
 }
 function onboarding() {
-  return panel('Start with one person', 'No account or personal document numbers needed.', emptyState(
-    'A clear place for the next step',
-    'Create a local profile, add a date you have confirmed, and keep official sources close. Nothing is seeded automatically.',
-    [button('Create a profile', () => openProfileDialog(), 'primary'), button(state.demoBusy ? 'Creating samples…' : 'Try demo', tryDemo, '', { disabled: state.demoBusy })], '↗'
+  return panel(t('Start with one person'), t('No account or personal document numbers needed.'), emptyState(
+    t('A clear place for the next step'),
+    t('Create a local profile, add a date you have confirmed, and keep official sources close. Nothing is seeded automatically.'),
+    [button(t('Create a profile'), () => openProfileDialog(), 'primary'), button(t(state.demoBusy ? 'Creating samples…' : 'Try demo'), tryDemo, '', { disabled: state.demoBusy })], '↗'
   ));
 }
 function renderOverview() {
@@ -280,31 +395,79 @@ function renderOverview() {
   const pending = sortedDeadlines(scopedDeadlines().filter((item) => item.status === 'pending'));
   const overdue = pending.filter((item) => item.dueDate < state.data.today);
   const unreviewed = scopedUpdates().filter((item) => item.status === 'unreviewed');
-  root.append(pageHeader('Overview', 'Your next steps, source health, and page changes in one quiet place.', state.data.profiles.length ? addDeadlineButton() : button('Create a profile', () => openProfileDialog(), 'primary'), dateLabel(state.data.today, { weekday: 'long' })));
+  root.append(pageHeader(t('Overview'), t('Your next steps, source health, and page changes in one quiet place.'), state.data.profiles.length ? addDeadlineButton() : null, dateLabel(state.data.today, { weekday: 'long' })));
   if (!state.data.profiles.length) root.append(onboarding());
   const stats = el('div', { className: 'stats' }, [
-    el('a', { className: 'stat', href: '#tasks' }, [el('span', { className: 'stat-label', text: 'Pending tasks' }), el('strong', { className: 'stat-value', text: pending.length }), el('span', { className: `stat-detail ${overdue.length ? 'overdue-text' : ''}`, text: overdue.length ? `${overdue.length} overdue · dates need attention` : 'User-confirmed planning dates' })]),
-    el('a', { className: 'stat', href: '#updates' }, [el('span', { className: 'stat-label', text: 'Needs your review' }), el('strong', { className: 'stat-value', text: unreviewed.length }), el('span', { className: 'stat-detail', text: 'Page edits, not legal determinations' })]),
-    el('a', { className: 'stat', href: '#settings' }, [el('span', { className: 'stat-label', text: 'Source monitor' }), el('strong', { className: 'stat-value word', text: monitorLabel() }), el('span', { className: 'stat-detail', text: state.data.health.lastSyncAt ? `Last check: ${timeLabel(state.data.health.lastSyncAt)}` : 'No successful source check yet' })]),
+    el('a', { className: 'stat', href: '#tasks' }, [el('span', { className: 'stat-label', text: t('Pending tasks') }), el('strong', { className: 'stat-value', text: pending.length }), el('span', { className: `stat-detail ${overdue.length ? 'overdue-text' : ''}`, text: overdue.length ? t('{count} overdue · dates need attention', { count: overdue.length }) : t('User-confirmed planning dates') })]),
+    el('a', { className: 'stat', href: '#updates' }, [el('span', { className: 'stat-label', text: t('Needs your review') }), el('strong', { className: 'stat-value', text: unreviewed.length }), el('span', { className: 'stat-detail', text: t('Page edits, not legal determinations') })]),
+    el('a', { className: 'stat', href: '#settings' }, [el('span', { className: 'stat-label', text: t('Source monitor') }), el('strong', { className: 'stat-value word', text: monitorLabel() }), el('span', { className: 'stat-detail', text: state.data.health.lastSyncAt ? t('Last check: {time}', { time: timeLabel(state.data.health.lastSyncAt) }) : t('No successful source check yet') })]),
   ]);
   if (!state.data.profiles.length) stats.style.marginTop = '24px';
   root.append(stats);
-  const tasksContent = pending.length ? el('div', {}, pending.slice(0, 5).map((item) => deadlineRow(item, true))) : emptyState('No pending tasks', state.data.profiles.length ? 'Add a date you have confirmed with the official guidance or your adviser.' : 'Create a profile to start a personal checklist.', [button(state.data.profiles.length ? 'Add a task' : 'Create a profile', () => state.data.profiles.length ? openDeadlineDialog() : openProfileDialog(), 'small')]);
-  const taskPanel = panel('Upcoming tasks', 'Overdue first, then the next dates on your list.', tasksContent, link('View all tasks', '#tasks', 'quiet small'));
-  const reviewContent = unreviewed.length ? el('div', {}, unreviewed.slice(0, 3).map((item) => compactUpdate(item))) : emptyState('Nothing awaiting review', state.data.health.lastSyncAt ? 'No unreviewed page changes in this view. This does not establish that policy is unchanged.' : 'Connect a local source monitor and check sources. No live page history is available yet.', [link('Open change inbox', '#updates', 'small')], '↳');
+  const nextSteps = nextStepsPanel();
+  const reviewContent = unreviewed.length ? el('div', {}, unreviewed.slice(0, 3).map((item) => compactUpdate(item))) : emptyState(t('Nothing awaiting review'), t(state.data.health.lastSyncAt ? 'No unreviewed page changes in this view. This does not establish that policy is unchanged.' : 'Connect a local source monitor and check sources. No live page history is available yet.'), [link(t('Open change inbox'), '#updates', 'small')], '↳');
   root.append(el('div', { className: 'overview-grid' }, [
-    el('div', { className: 'stack' }, [taskPanel, panel('Changes to review', 'Every page edit needs human interpretation.', reviewContent, link('Open inbox', '#updates', 'quiet small'))]),
-    el('div', { className: 'stack' }, [monitorPanel(), panel('Keep dates in context', '', el('div', { className: 'panel-body' }, [el('p', { className: 'muted', text: 'A checklist is a planning aid, not an eligibility calculation. Confirm dates with your DSO or the sponsor named on your DS-2019.' }), el('p', { className: 'muted small-text', text: 'In-app reminders only. Export a calendar, then configure reminders in your calendar app.' }), actions(calendarLink(), link('Browse sources', '#sources', 'quiet small'))]))]),
+    el('div', { className: 'stack' }, [nextSteps, panel(t('Changes to review'), t('Every page edit needs human interpretation.'), reviewContent, link(t('Open inbox'), '#updates', 'quiet small'))]),
+    el('div', { className: 'stack' }, [monitorPanel(), panel(t('Keep dates in context'), '', el('div', { className: 'panel-body' }, [el('p', { className: 'muted', text: t('A checklist is a planning aid, not an eligibility calculation. Confirm dates with your DSO or the sponsor named on your DS-2019.') }), el('p', { className: 'muted small-text', text: t('In-app reminders only. Export a calendar, then configure reminders in your calendar app.') }), actions(calendarLink(), link(t('Browse sources'), '#sources', 'quiet small'))]))]),
   ]));
   return root;
+}
+function hasSampleData() {
+  return ['profiles', 'deadlines', 'documents', 'updates', 'followUps'].some((key) => state.data[key]?.some((item) => item.isDemo));
+}
+function scopedFollowUps() {
+  return (state.data.followUps || []).filter((item) => !state.selected || item.profileId === state.selected || (item.kind === 'change' && item.profileId === null));
+}
+function followUpTitle(item) {
+  // Task/change titles may be user or source content. Only document display copy
+  // is our own template; it describes an existing follow-up, never creates work.
+  if (item.kind !== 'document') return item.title;
+  const record = state.data.documents?.find((document) => document.id === item.recordId);
+  if (!record) return item.title;
+  const type = documentLabels()[record.type] || record.type;
+  if (item.reason === 'document_review') return t('Review {type} metadata', { type });
+  if (item.reason === 'document_expiry') return t('Review saved {type} expiry date', { type });
+  if (item.reason === 'document_followup') return t('Follow up on {type}', { type });
+  return item.title;
+}
+function nextStepsPanel() {
+  const rows = scopedFollowUps();
+  const reasons = {
+    task_due: t('Confirmed task date'), document_review: t('Document review'),
+    document_expiry: t('Recorded document expiry'), document_followup: t('Document follow-up'),
+    page_change: t('Page change — legal effect unverified'),
+  };
+  const content = !Array.isArray(state.data.followUps)
+    ? notice(t('Next steps are not available from this service yet. Reload after updating the local service.'))
+    : rows.length ? el('ul', { className: 'next-steps-list' }, rows.map((item) => el('li', { className: 'list-row' }, [
+      el('div', { className: 'row-content' }, [
+        el('p', { className: 'update-type', text: reasons[item.reason] || t('Needs review') }),
+        el('h3', { className: 'row-title', text: followUpTitle(item) }),
+        el('div', { className: 'row-meta' }, [item.kind === 'change' ? tag(t('Global · all people')) : profileName(item.profileId), sampleTag(item), isDate(item.date) ? dateLabel(item.date) : null]),
+        item.reason === 'document_expiry' ? el('p', { className: 'source-notes', text: t('A recorded expiry date is not proof that immigration status has ended.') }) : null,
+      ]),
+      button(t(item.kind === 'task' ? 'Open task' : item.kind === 'document' ? 'Open document' : 'Review page change'), () => openFollowUp(item), 'small', { 'aria-label': t('Open next step: {title}', { title: followUpTitle(item) }) }),
+    ]))) : emptyState(t('No next steps in this view'), t('No recorded follow-ups in this view. This is not a determination that your requirements are complete.'), [link(t('Documents'), '#documents', 'small'), link(t('Tasks'), '#tasks', 'quiet small')], '↳');
+  return panel(t('Next steps'), t('Recorded tasks, document follow-ups, and global page changes. Not delivered reminders or generated legal tasks.'), content);
+}
+function openFollowUp(item) {
+  const collection = { task: 'deadlines', document: 'documents', change: 'updates' }[item.kind];
+  if (!collection || !state.data[collection]?.some((record) => record.id === item.recordId)) throw uiError('That record is no longer available. Reload the workspace.');
+  const route = { task: 'tasks', document: 'documents', change: 'updates' }[item.kind];
+  state.taskStatus = 'all';
+  state.taskQuery = '';
+  state.documentStatus = 'all';
+  state.updateStatus = 'all';
+  state.recordTarget = { route, id: item.recordId };
+  go(route);
 }
 function compactUpdate(item) {
   const source = sourceFor(item.sourceId);
   return el('div', { className: 'list-row' }, el('div', { className: 'row-content' }, [
-    el('p', { className: 'update-type', text: 'Page change — legal effect unverified' }),
+    el('p', { className: 'update-type', text: t('Page change — legal effect unverified') }),
     el('h3', { className: 'row-title', text: item.title }),
-    el('div', { className: 'row-meta' }, [source?.title || 'Source unavailable', timeLabel(item.detectedAt), sampleTag(item)]),
-    button('Review page change', () => { state.updateStatus = 'unreviewed'; go('updates'); }, 'quiet small'),
+    el('div', { className: 'row-meta' }, [source?.title || t('Source unavailable'), timeLabel(item.detectedAt), sampleTag(item)]),
+    button(t('Review page change'), () => { state.updateStatus = 'unreviewed'; go('updates'); }, 'quiet small'),
   ]));
 }
 function monitorPanel() {
@@ -312,39 +475,39 @@ function monitorPanel() {
   const settings = state.data.settings;
   const body = el('div', { className: 'panel-body' });
   body.append(el('div', { className: `status-line ${health.monitorStatus}` }, [el('span', { className: 'status-dot', 'aria-hidden': 'true' }), monitorLabel()]));
-  body.append(infoList([['Connector', settings.monitorConfigured ? 'Configured (not proof of connection)' : 'Not configured'], ['Last successful check', timeLabel(health.lastSyncAt)]]));
-  if (health.lastSyncError) body.append(el('p', { className: 'monitor-copy overdue-text', text: health.lastSyncError }));
-  body.append(el('p', { className: 'monitor-copy', text: health.monitorStatus === 'connected' ? 'A successful check confirms a connection, not the legal meaning or currency of any page.' : 'Run the changedetection.io monitor separately, then connect it in Settings. A disconnected monitor is expected before setup.' }));
-  body.append(actions(syncButton(), link('Settings', '#settings', 'quiet small')));
-  return panel('Monitoring health', 'A local service, connected on your terms.', body);
+  body.append(infoList([[t('Connector'), t(settings.monitorConfigured ? 'Configured (not proof of connection)' : 'Not configured')], [t('Last successful check'), timeLabel(health.lastSyncAt)]]));
+  if (health.lastSyncError) body.append(el('p', { className: 'monitor-copy overdue-text', text: t('Monitor message: {message}', { message: health.lastSyncError }) }));
+  body.append(el('p', { className: 'monitor-copy', text: t(health.monitorStatus === 'connected' ? 'A successful check confirms a connection, not the legal meaning or currency of any page.' : 'Run the changedetection.io monitor separately, then connect it in Settings. A disconnected monitor is expected before setup.') }));
+  body.append(actions(syncButton(), link(t('Settings'), '#settings', 'quiet small')));
+  return panel(t('Monitoring health'), t('A local service, connected on your terms.'), body);
 }
 function syncButton() {
-  return button(state.syncing ? 'Checking sources…' : 'Check sources', checkSources, 'small', { disabled: state.syncing, 'data-sync-button': 'true' });
+  return button(t(state.syncing ? 'Checking sources…' : 'Check sources'), checkSources, 'small', { disabled: state.syncing, 'data-sync-button': 'true' });
 }
 async function checkSources() {
   if (state.syncing) return;
   state.syncing = true;
-  document.querySelectorAll('[data-sync-button]').forEach((node) => { node.disabled = true; node.textContent = 'Checking sources…'; });
+  document.querySelectorAll('[data-sync-button]').forEach((node) => { node.disabled = true; node.textContent = t('Checking sources…'); });
   announce('Checking official sources with the local monitor.');
   let syncError;
   try {
     const result = await api('/api/sync', { method: 'POST', body: {}, timeout: 90000 });
     if (result?.error) throw new Error(String(result.error));
     await reloadData();
-    if (state.data.health.monitorStatus !== 'connected') throw new Error(state.data.health.lastSyncError || 'The source check did not establish a connection. See monitoring health in Settings.');
+    if (state.data.health.monitorStatus !== 'connected') throw state.data.health.lastSyncError ? new Error(state.data.health.lastSyncError) : uiError('The source check did not establish a connection. See monitoring health in Settings.');
     toast('Source check completed. Review any page changes in your inbox.');
   } catch (error) {
     syncError = error;
     try { await reloadData(); } catch { /* Keep the last known state and its freshness warning. */ }
   } finally {
     state.syncing = false;
-    document.querySelectorAll('[data-sync-button]').forEach((node) => { node.disabled = false; node.textContent = 'Check sources'; });
+    document.querySelectorAll('[data-sync-button]').forEach((node) => { node.disabled = false; node.textContent = t('Check sources'); });
   }
-  if (syncError) showGlobalError(`Source check failed: ${errorMessage(syncError)}`);
+  if (syncError) showGlobalError(uiError('Source check failed: {error}', { error: syncError }));
 }
 
 function deadlineRow(item, compact = false) {
-  const checkbox = el('input', { type: 'checkbox', className: 'task-check', checked: item.status === 'completed', 'aria-label': `${item.status === 'completed' ? 'Reopen' : 'Complete'} task: ${item.title}`, 'data-task-check': item.id });
+  const checkbox = el('input', { type: 'checkbox', className: 'task-check', checked: item.status === 'completed', 'aria-label': t(item.status === 'completed' ? 'Reopen task: {title}' : 'Complete task: {title}', { title: item.title }), 'data-task-check': item.id });
   checkbox.addEventListener('change', async () => {
     const wasCompleted = item.status === 'completed';
     checkbox.disabled = true;
@@ -363,14 +526,14 @@ function deadlineRow(item, compact = false) {
   const source = sourceFor(item.sourceId);
   const content = el('div', { className: 'row-content' }, [
     el('p', { className: 'row-title', text: item.title }),
-    el('div', { className: 'row-meta' }, [profileName(item.profileId), tag(item.kind === 'federal' ? 'Federal' : item.kind === 'school' ? 'School' : 'Personal'), sampleTag(item), !item.isDemo && profileFor(item.profileId)?.isDemo ? tag('SAMPLE PROFILE', 'sample') : null]),
+    el('div', { className: 'row-meta' }, [profileName(item.profileId), tag(t(item.kind === 'federal' ? 'Federal' : item.kind === 'school' ? 'School' : 'Personal')), sampleTag(item), !item.isDemo && profileFor(item.profileId)?.isDemo ? tag(t('SAMPLE PROFILE'), 'sample') : null]),
     !compact && item.note ? el('p', { className: 'row-note', text: item.note }) : null,
-    !compact && source ? externalLink(`Source: ${source.title} ↗`, source.url, 'source-link') : null,
+    !compact && source ? externalLink(t('Source: {title} ↗', { title: source.title }), source.url, 'source-link') : null,
   ]);
-  return el('div', { className: `list-row ${item.status === 'completed' ? 'task-completed' : ''}` }, [
+  return el('div', { className: `list-row ${item.status === 'completed' ? 'task-completed' : ''}`, 'data-record-id': item.id, tabindex: '-1' }, [
     checkbox, content,
     el('div', { className: `date-block ${item.status !== 'completed' && item.dueDate < state.data.today ? 'overdue' : ''}` }, [el('strong', { text: dateLabel(item.dueDate) }), el('span', { text: relativeDue(item) })]),
-    !compact ? el('div', { className: 'row-actions' }, [button('Edit', () => openDeadlineDialog(item), 'quiet small', { 'aria-label': `Edit task: ${item.title}` }), button('Delete', () => deleteDeadline(item), 'quiet small', { 'aria-label': `Delete task: ${item.title}` })]) : null,
+    !compact ? el('div', { className: 'row-actions' }, [button(t('Edit'), () => openDeadlineDialog(item), 'quiet small', { 'aria-label': t('Edit task: {title}', { title: item.title }) }), button(t('Delete'), () => deleteDeadline(item), 'quiet small', { 'aria-label': t('Delete task: {title}', { title: item.title }) })]) : null,
   ]);
 }
 function filterField(labelText, control) {
@@ -385,12 +548,12 @@ function selectControl(options, value) {
   return select;
 }
 function renderTasks() {
-  const root = el('div', {}, pageHeader('Tasks', 'Dates you confirm. A checklist you control. No automatic legal determination.', addDeadlineButton()));
+  const root = el('div', {}, pageHeader(t('Tasks'), t('Dates you confirm. A checklist you control. No automatic legal determination.'), addDeadlineButton()));
   if (!state.data.profiles.length) { root.append(onboarding()); return root; }
   const warning = campusWarning();
   if (warning) root.append(warning);
-  const statusFilter = selectControl([['pending', 'Pending'], ['overdue', 'Overdue'], ['completed', 'Completed'], ['all', 'All tasks']], state.taskStatus);
-  const query = el('input', { type: 'search', placeholder: 'Search titles or notes', value: state.taskQuery });
+  const statusFilter = selectControl([['pending', t('Pending')], ['overdue', t('Overdue')], ['completed', t('Completed')], ['all', t('All tasks')]], state.taskStatus);
+  const query = el('input', { type: 'search', placeholder: t('Search titles or notes'), value: state.taskQuery });
   const listHost = el('div', { className: 'panel' });
   const count = el('span', { className: 'muted small-text', 'aria-live': 'polite' });
   function updateList() {
@@ -399,17 +562,17 @@ function renderTasks() {
       const statusMatch = state.taskStatus === 'all' || (state.taskStatus === 'overdue' ? item.status === 'pending' && item.dueDate < state.data.today : item.status === state.taskStatus);
       return statusMatch && `${item.title} ${item.note || ''}`.toLocaleLowerCase().includes(needle);
     }));
-    count.textContent = `${rows.length} ${rows.length === 1 ? 'task' : 'tasks'} in this view`;
-    listHost.replaceChildren(...(rows.length ? rows.map((item) => deadlineRow(item)) : [emptyState('No tasks in this view', state.taskQuery || state.taskStatus !== 'pending' ? 'Try another filter or add a confirmed date.' : 'Add your first confirmed date, or start with a checklist below.', [button('Add a task', () => openDeadlineDialog(), 'small')])]));
+    count.textContent = t(rows.length === 1 ? '{count} task in this view' : '{count} tasks in this view', { count: rows.length });
+    listHost.replaceChildren(...(rows.length ? rows.map((item) => deadlineRow(item)) : [emptyState(t('No tasks in this view'), t(state.taskQuery || state.taskStatus !== 'pending' ? 'Try another filter or add a confirmed date.' : 'Add your first confirmed date, or start with a checklist below.'), [button(t('Add a task'), () => openDeadlineDialog(), 'small')])]));
   }
   statusFilter.addEventListener('change', () => { state.taskStatus = statusFilter.value; updateList(); });
   query.addEventListener('input', () => { state.taskQuery = query.value; updateList(); });
-  root.append(el('div', { className: 'toolbar' }, [el('div', { className: 'filters' }, [filterField('Status', statusFilter), filterField('Search tasks', query)]), calendarLink()]), count);
+  root.append(el('div', { className: 'toolbar' }, [el('div', { className: 'filters' }, [filterField(t('Status'), statusFilter), filterField(t('Search tasks'), query)]), calendarLink()]), count);
   count.style.display = 'block';
   count.style.marginBottom = '12px';
   root.append(listHost);
   updateList();
-  root.append(notice('Reminders are visible in this app only while your device and service run. Calendar export is a snapshot; re-export after changes and set reminders in your calendar app.'));
+  root.append(notice(t('Reminders are visible in this app only while your device and service run. Calendar export is a snapshot; re-export after changes and set reminders in your calendar app.')));
   root.lastChild.style.marginTop = '16px';
   root.append(templatePanel());
   return root;
@@ -419,72 +582,286 @@ function templatePanel() {
   const templates = state.data.templates.filter((template) => profiles.some((profile) => profile.visaType === template.visaType));
   const content = templates.length ? el('div', {}, templates.map((template) => {
     const source = sourceFor(template.sourceId);
-    return el('div', { className: 'list-row' }, [el('div', { className: 'row-content' }, [el('h3', { text: template.title }), el('div', { className: 'row-meta' }, [tag(template.visaType), 'Date confirmation required']), el('p', { className: 'row-description', text: template.description }), source ? externalLink(`Read official guidance ↗`, source.url, 'source-link') : null]), button('Use checklist', () => openDeadlineDialog(null, template), 'small')]);
-  })) : emptyState('No checklist templates for this view', 'You can always add a personal task with a date you confirm.');
-  return panel('Start from a checklist', 'Templates suggest a task, never a due date. Confirm applicability with your DSO or J-1 sponsor.', content);
+    return el('div', { className: 'list-row' }, [el('div', { className: 'row-content' }, [el('h3', { text: t(template.title) }), el('div', { className: 'row-meta' }, [tag(template.visaType), t('Date confirmation required')]), el('p', { className: 'row-description', text: t(template.description) }), source ? externalLink(t('Read official guidance ↗'), source.url, 'source-link') : null]), button(t('Use checklist'), () => openDeadlineDialog(null, template), 'small')]);
+  })) : emptyState(t('No checklist templates for this view'), t('You can always add a personal task with a date you confirm.'));
+  return panel(t('Start from a checklist'), t('Templates suggest a task, never a due date. Confirm applicability with your DSO or J-1 sponsor.'), content);
+}
+
+function documentLabels() {
+  return { i20: t('I-20'), ds2019: t('DS-2019'), passport: t('Passport'), visa: t('Visa'), i94: t('I-94'), ead: t('EAD'), i797: t('I-797'), sevis_receipt: t('SEVIS fee receipt') };
+}
+function documentStatuses() {
+  return { not_started: t('Not started'), in_progress: t('In progress'), on_file: t('On file'), needs_review: t('Needs review') };
+}
+function knowledge() {
+  return state.data.advisorKnowledge || { sources: [], documentTypes: [], faqs: [], advising: [] };
+}
+function referenceCitations(sourceIds = []) {
+  const sources = sourceIds.map((id) => knowledge().sources.find((source) => source.id === id)).filter(Boolean);
+  if (!sources.length) return el('p', { className: 'source-notes', text: t('No source citation available. Confirm with your DSO or actual J-1 sponsor.') });
+  return el('details', { className: 'reference-citations' }, [
+    el('summary', { text: t('Sources and original excerpts') }),
+    ...sources.map((source) => el('div', { className: 'reference-source' }, [
+      el('h3', {}, externalLink(source.title, source.url)),
+      el('p', { className: 'source-url', text: source.url }),
+      el('div', { className: 'row-meta' }, [source.agency, tag(t(source.verificationStatus === 'verified' ? 'Link verified' : 'Link needs review'), source.verificationStatus === 'verified' ? '' : 'warning'), t('Reference checked: {date}', { date: dateLabel(source.checkedOn) })]),
+      el('p', { className: 'source-notes', text: t('Original English excerpt') }),
+      el('blockquote', { className: 'reference-excerpt', lang: 'en', text: source.excerpt || t('No original excerpt supplied.') }),
+    ])),
+  ]);
+}
+function planningContext() {
+  const root = el('div', { className: 'planning-context' });
+  const warning = campusWarning();
+  if (warning) root.append(warning);
+  if (scopedProfiles().some((profile) => profile.visaType === 'J-1')) root.append(notice(t('J-1 planning follows the sponsor named on your DS-2019. UC Berkeley does not automatically sponsor or approve every J-1 visitor or student.')));
+  return root;
+}
+function documentTypePanel() {
+  const people = scopedProfiles();
+  const types = knowledge().documentTypes.filter((type) => !people.length || people.some((profile) => visaRelevant(type, profile)));
+  return panel(t('Document context, not a required checklist'), t('F-1 uses I-20; J-1 uses DS-2019. Other documents depend on your circumstances. Confirm what applies with your DSO or actual sponsor.'), types.length ? el('div', {}, types.map((type) => el('article', { className: 'reference-item' }, [
+    el('h3', { text: knowledgeCopy(type.label) }), el('p', { className: 'row-description', text: knowledgeCopy(type.description) }), referenceCitations(type.sourceIds),
+  ]))) : el('div', { className: 'panel-body' }, el('p', { className: 'muted', text: t('Reference material is not available. Reload the workspace or contact your own international office.') })));
+}
+function renderDocuments() {
+  const available = Array.isArray(state.data.documents);
+  const root = el('div', {}, pageHeader(t('Documents'), t('Track metadata, not sensitive documents. You choose and confirm every date.'), available ? button(t(state.data.profiles.length ? '+ Add document' : 'Create a profile'), () => state.data.profiles.length ? openDocumentDialog() : openProfileDialog(), 'primary') : null));
+  root.append(notice(t('Metadata only: no uploads, document numbers, passport numbers, or SEVIS IDs. Notes are visible to anyone with workspace access; profile filters are not authentication.')));
+  root.append(planningContext());
+  if (!available) root.append(notice(t('Document tracking is not available from this service yet. Reload after updating the local service.')), actions(button(t('Retry loading'), () => reloadData(), 'small')));
+  else {
+    const filter = selectControl([['all', t('All documents')], ...Object.entries(documentStatuses())], state.documentStatus);
+    const list = el('section', { className: 'panel', 'aria-label': t('Document records') });
+    function updateList() {
+      const rows = state.data.documents.filter((item) => (!state.selected || item.profileId === state.selected) && (state.documentStatus === 'all' || item.status === state.documentStatus));
+      list.replaceChildren(...(rows.length ? rows.map(documentRow) : [emptyState(t('No documents in this view'), t('Add only the metadata relevant to this person. An empty list does not mean a document is required or missing.'))]));
+    }
+    filter.addEventListener('change', () => { state.documentStatus = filter.value; updateList(); });
+    root.append(el('div', { className: 'toolbar' }, filterField(t('Status'), filter)), list);
+    updateList();
+  }
+  root.append(notice(t('Dates are manually confirmed records, not calculated legal deadlines. A recorded expiry is not proof that status has ended; no document reminder is delivered by this page.')));
+  root.append(documentTypePanel());
+  return root;
+}
+function documentRow(item) {
+  const label = documentLabels()[item.type] || item.type;
+  const type = knowledge().documentTypes.find((record) => record.id === item.type);
+  return el('article', { className: 'list-row document-row', 'data-record-id': item.id, tabindex: '-1' }, [
+    el('div', { className: 'row-content' }, [
+      el('h2', { className: 'row-title', text: label }),
+      el('div', { className: 'row-meta' }, [profileName(item.profileId), tag(documentStatuses()[item.status] || item.status, item.status === 'needs_review' ? 'warning' : ''), sampleTag(item), !item.isDemo && profileFor(item.profileId)?.isDemo ? tag(t('SAMPLE PROFILE'), 'sample') : null]),
+      infoList([[t('Recorded expiry (optional)'), dateLabel(item.expiresOn)], [t('Review date (optional)'), dateLabel(item.reviewOn)]]),
+      item.note ? el('p', { className: 'row-note', text: item.note }) : null,
+      referenceCitations(type?.sourceIds),
+    ]),
+    el('div', { className: 'row-actions' }, [
+      button(t('Edit'), () => openDocumentDialog(item), 'quiet small', { 'aria-label': t('Edit document: {type} for {name}', { type: label, name: profileName(item.profileId) }) }),
+      button(t('Delete'), () => deleteDocument(item), 'quiet small', { 'aria-label': t('Delete document: {type} for {name}', { type: label, name: profileName(item.profileId) }) }),
+    ]),
+  ]);
+}
+function openDocumentDialog(item = null) {
+  if (!state.data.profiles.length) { openProfileDialog(); return; }
+  const initialProfile = item?.profileId || state.selected || (state.data.profiles.length === 1 ? state.data.profiles[0].id : '');
+  const person = selectField(t('Person'), [['', t('Choose a profile')], ...state.data.profiles.map((profile) => [profile.id, `${profile.name} · ${profile.visaType}${profile.isDemo ? ` · ${t('SAMPLE DATA')}` : ''}`])], initialProfile, '', true);
+  const type = selectField(t('Document type'), [], '', '', true);
+  const status = selectField(t('Status'), Object.entries(documentStatuses()), item?.status || 'not_started', '', true);
+  const expires = field(t('Recorded expiry (optional)'), 'date', { value: item?.expiresOn || '' });
+  const review = field(t('Review date (optional)'), 'date', { value: item?.reviewOn || '' });
+  const note = field(t('Notes (optional)'), 'textarea', { value: item?.note || '', maxlength: 2000, hint: t('Metadata only. Do not enter document numbers or sensitive personal information.') });
+  const confirmed = checkField(t('I have manually confirmed these dates. They are not legal deadlines calculated by this app.'), Boolean(item));
+  const context = el('div');
+  function updateTypeOptions(preferred = type.input.value) {
+    const profile = profileFor(person.input.value);
+    const allowed = Object.entries(documentLabels()).filter(([id]) => !profile || (id !== 'i20' || profile.visaType === 'F-1') && (id !== 'ds2019' || profile.visaType === 'J-1'));
+    type.input.replaceChildren(el('option', { value: '', text: t('Choose a document type') }), ...allowed.map(([value, text]) => el('option', { value, text })));
+    type.input.value = allowed.some(([id]) => id === preferred) ? preferred : profile ? profile.visaType === 'J-1' ? 'ds2019' : 'i20' : '';
+    updateContext();
+  }
+  function updateContext() {
+    const record = knowledge().documentTypes.find((entry) => entry.id === type.input.value);
+    context.replaceChildren(...[el('p', { className: 'field-hint', text: t('F-1 uses I-20; J-1 uses DS-2019. Other documents depend on your circumstances. Confirm what applies with your DSO or actual sponsor.') }), record ? el('p', { className: 'row-description', text: knowledgeCopy(record.description) }) : null, record ? referenceCitations(record.sourceIds) : null].filter(Boolean));
+  }
+  function updateConfirmation(reset = false) {
+    const hasDates = Boolean(expires.input.value || review.input.value);
+    confirmed.wrapper.hidden = !hasDates;
+    confirmed.input.required = hasDates;
+    if (reset || !hasDates) confirmed.input.checked = false;
+  }
+  person.input.addEventListener('change', () => { updateTypeOptions(); updateConfirmation(true); });
+  type.input.addEventListener('change', () => { updateContext(); updateConfirmation(true); });
+  for (const input of [expires.input, review.input]) input.addEventListener('input', () => updateConfirmation(true));
+  updateTypeOptions(item?.type || '');
+  updateConfirmation();
+  const body = el('div', { className: 'form-stack' }, [
+    item?.isDemo ? notice(t('SAMPLE DATA — this is fictional document metadata. Editing it keeps its sample label.'), 'warning') : null,
+    person.wrapper, el('div', { className: 'field-grid' }, [type.wrapper, status.wrapper]), context,
+    el('div', { className: 'field-grid' }, [expires.wrapper, review.wrapper]), confirmed.wrapper, note.wrapper,
+    notice(t('Dates are manually confirmed records, not calculated legal deadlines. A recorded expiry is not proof that status has ended; no document reminder is delivered by this page.')),
+  ]);
+  openFormDialog(t(item ? 'Edit document' : 'Add document'), t('Local metadata only. No uploads or document identifiers.'), body, t(item ? 'Save document' : 'Add document'), async () => {
+    if ([expires.input.value, review.input.value].some((value) => value && !isDate(value))) throw uiError('Please enter valid dates or leave them blank.');
+    await mutate(item ? endpoint('documents', item.id) : '/api/documents', item ? 'PATCH' : 'POST', {
+      profileId: person.input.value, type: type.input.value, status: status.input.value,
+      expiresOn: expires.input.value || '', reviewOn: review.input.value || '', note: note.input.value,
+    });
+    toast(item ? 'Document saved.' : 'Document added.');
+  });
+}
+function deleteDocument(item) {
+  confirmDelete(t('Delete this document record?'), t('Remove {type} metadata for {name}? This does not delete an actual document.', { type: documentLabels()[item.type] || item.type, name: profileName(item.profileId) }), async () => {
+    await mutate(endpoint('documents', item.id), 'DELETE');
+    toast('Document record deleted.');
+  });
+}
+function advisingPanel(records = knowledge().advising) {
+  const profile = selectedProfile();
+  const rows = records.filter((record) => !profile || visaRelevant(record, profile));
+  return panel(t('Official advising options'), t('Contact a person for case-specific guidance.'), el('div', { className: 'panel-body form-stack' }, [
+    el('p', { className: 'muted', text: t('BIO immigration advising is drop-in; no appointment is needed. View official options and current availability.') }),
+    el('p', { className: 'muted small-text', text: t('These are UC Berkeley resources. If you attend another institution, contact your own international office or sponsor. L&S appointments are for UC Berkeley College of Letters & Science advising; confirm your college and appointment eligibility.') }),
+    ...rows.map((record) => el('article', { className: 'advising-option' }, [
+      el('h3', { text: knowledgeCopy(record.title) }),
+      el('p', { className: 'row-description', text: knowledgeCopy(record.description) }),
+      el('p', { className: 'source-notes', text: t('Reference checked: {date}', { date: dateLabel(record.checkedOn) }) }),
+      actions(externalLink(knowledgeCopy(record.label), record.url, 'button small')),
+      referenceCitations(record.sourceIds),
+    ])),
+    !rows.length ? el('p', { className: 'muted', text: t('Reference material is not available. Reload the workspace or contact your own international office.') }) : null,
+  ]));
+}
+function renderAdvisor() {
+  const root = el('div', {}, pageHeader(t('Advisor'), t('Look up basic questions in a small, source-backed local reference. Then confirm with a person.')));
+  root.append(notice(t('Local reference lookup, not a generative chatbot or an immigration eligibility decision. Questions are not saved. No live source fetching or appointment booking.')));
+  root.append(planningContext());
+  const profile = selectedProfile();
+  const reference = knowledge();
+  const question = field(t('Your question'), 'text', { value: state.advisor.question, required: true, maxlength: 1000, autocomplete: 'off', hint: t('Avoid names, document numbers, and other sensitive personal details.') });
+  question.input.id = 'advisor-question';
+  question.label.setAttribute('for', question.input.id);
+  // Keep the hint association generated by field(), and keep the typed draft on rerender.
+  question.input.readOnly = state.advisor.busy;
+  question.input.addEventListener('input', () => { state.advisor.question = question.input.value; });
+  const submit = el('button', { type: 'submit', className: 'button primary', disabled: state.advisor.busy, text: t(state.advisor.busy ? 'Looking up…' : 'Look up question') });
+  const form = el('form', { className: 'form-stack', 'aria-busy': String(state.advisor.busy) }, [question.wrapper, actions(submit)]);
+  form.addEventListener('submit', (event) => { event.preventDefault(); if (form.reportValidity()) askAdvisor().catch(showGlobalError); });
+  const suggestions = reference.faqs.filter((faq) => !profile || visaRelevant(faq, profile)).slice(0, 6);
+  const referenceBody = el('div', { className: 'panel-body form-stack' }, [
+    el('p', { className: 'muted small-text', text: profile ? t('Reference context: {name} · {visa}. Profile switching is not authentication.', { name: profile.name, visa: profile.visaType }) : t('All people: general reference only. Select a person for visa-specific context.') }),
+    el('p', { className: 'muted small-text', text: t('Reference checked: {date}', { date: dateLabel(reference.checkedOn) }) }),
+    form,
+    suggestions.length ? el('div', {}, [el('h3', { className: 'section-label', text: t('Try a reference question') }), actions(...suggestions.map((faq) => button(knowledgeCopy(faq.question), () => askAdvisor(faq.question), 'small', { disabled: state.advisor.busy })))]) : null,
+    advisorResults(),
+  ]);
+  const advising = [...(state.advisor.result?.advising || []), ...reference.advising];
+  const uniqueAdvising = advising.filter((record, index) => advising.findIndex((entry) => entry.id === record.id) === index);
+  root.append(el('div', { className: 'advisor-grid' }, [panel(t('Ask the local reference'), t('Original sources remain in English. A check date is not proof that guidance is current or applies to you.'), referenceBody), advisingPanel(uniqueAdvising)]));
+  return root;
+}
+function advisorResults() {
+  const query = state.advisor;
+  const host = el('section', { id: 'advisor-results', className: 'advisor-results', tabindex: '-1', 'aria-label': t('Reference lookup results'), 'aria-live': 'polite' });
+  if (!query.submitted) return host;
+  host.append(el('h3', { text: t('Submitted question') }), el('p', { className: 'submitted-question', text: query.submitted }));
+  if (query.busy) host.append(el('p', { role: 'status', text: t('Looking up…') }));
+  else if (query.error) host.append(el('div', { className: 'form-error', role: 'alert' }, [el('p', { text: t('Could not look up this question: {message}', { message: errorMessage(query.error) }) }), actions(button(t('Retry lookup'), () => askAdvisor(query.submitted), 'small'))]));
+  else if (query.result) {
+    if (query.result.status === 'no_match') host.append(notice(t('No matching reference answer. This lookup cannot decide your case. Use the official advising options.'), 'warning'));
+    else for (const answer of query.result.answers) host.append(el('article', { className: 'reference-answer' }, [el('h3', { text: knowledgeCopy(answer.question) }), el('p', { className: 'reference-answer-text', text: knowledgeCopy(answer.answer) }), referenceCitations(answer.sourceIds)]));
+    if (query.result.notice) host.append(el('p', { className: 'source-notes', text: knowledgeCopy(query.result.notice) }));
+    // Response-specific options are merged into the single advising panel, not duplicated here.
+  }
+  return host;
+}
+async function askAdvisor(value = state.advisor.question) {
+  if (state.advisor.busy) return;
+  const question = String(value).trim();
+  if (!question) { $('#advisor-question')?.focus(); return; }
+  const context = advisorContext();
+  const sequence = ++advisorSequence;
+  state.advisor = { question: String(value), submitted: question, result: null, error: null, busy: true };
+  render();
+  $('#advisor-question')?.focus();
+  try {
+    const result = await api('/api/advisor/ask', { method: 'POST', body: { question, profileId: state.selected || null } });
+    if (!['matched', 'no_match'].includes(result?.status) || !Array.isArray(result.answers) || !Array.isArray(result.advising) || (result.status === 'matched' && !result.answers.length)) throw uiError('The local service returned an unreadable response.');
+    if (sequence === advisorSequence && context === advisorContext()) state.advisor.result = result;
+  } catch (error) {
+    if (sequence === advisorSequence && context === advisorContext()) state.advisor.error = error;
+  } finally {
+    if (sequence === advisorSequence && context === advisorContext()) {
+      state.advisor.busy = false;
+      if (state.route === 'advisor') {
+        render();
+        if (!dialog.open) $('#advisor-results')?.focus();
+      }
+    }
+  }
 }
 
 function renderUpdates() {
-  const root = el('div', {}, pageHeader('Change inbox', 'Notice page edits. Read the source. Decide what to ask your adviser.', syncButton()));
-  root.append(notice('Page change — legal effect unverified. “Reviewed” only means you have seen the change; it does not confirm its legal effect, applicability, or authority.', 'warning'));
+  const root = el('div', {}, pageHeader(t('Change inbox'), t('Notice page edits. Read the source. Decide what to ask your adviser.'), syncButton()));
+  root.append(notice(t('Page change — legal effect unverified. “Reviewed” only means you have seen the change; it does not confirm its legal effect, applicability, or authority.'), 'warning'));
   const warning = campusWarning();
   if (warning) root.append(warning);
-  const filter = selectControl([['unreviewed', 'Needs review'], ['reviewed', 'Reviewed by you'], ['all', 'All page changes']], state.updateStatus);
-  const list = el('section', { className: 'panel', 'aria-label': 'Page changes' });
+  const filter = selectControl([['unreviewed', t('Needs review')], ['reviewed', t('Reviewed by you')], ['all', t('All page changes')]], state.updateStatus);
+  const list = el('section', { className: 'panel', 'aria-label': t('Page changes') });
   const count = el('span', { className: 'muted small-text', 'aria-live': 'polite' });
   function updateList() {
     const rows = scopedUpdates().filter((item) => state.updateStatus === 'all' || item.status === state.updateStatus);
-    count.textContent = `${rows.length} ${rows.length === 1 ? 'change' : 'changes'}`;
-    list.replaceChildren(...(rows.length ? rows.map(updateRow) : [emptyState('No page changes in this view', state.data.health.lastSyncAt ? 'Try another review filter. An empty inbox is not confirmation that policy is unchanged.' : 'No live monitoring history yet. Run and connect your local monitor, then check sources.', [link('Set up monitor', '#settings', 'small'), button('Check sources', checkSources, 'quiet small', { disabled: state.syncing, 'data-sync-button': 'true' })], '↳')]));
+    count.textContent = t(rows.length === 1 ? '{count} change' : '{count} changes', { count: rows.length });
+    list.replaceChildren(...(rows.length ? rows.map(updateRow) : [emptyState(t('No page changes in this view'), t(state.data.health.lastSyncAt ? 'Try another review filter. An empty inbox is not confirmation that policy is unchanged.' : 'No live monitoring history yet. Run and connect your local monitor, then check sources.'), [link(t('Set up monitor'), '#settings', 'small'), button(t('Check sources'), checkSources, 'quiet small', { disabled: state.syncing, 'data-sync-button': 'true' })], '↳')]));
   }
   filter.addEventListener('change', () => { state.updateStatus = filter.value; updateList(); });
-  root.append(el('div', { className: 'toolbar' }, [filterField('Review status', filter), count]), list);
+  root.append(el('div', { className: 'toolbar' }, [filterField(t('Review status'), filter), count]), list);
   updateList();
   return root;
 }
 function updateRow(item) {
   const source = sourceFor(item.sourceId);
   const isReviewed = item.status === 'reviewed';
-  const review = button(isReviewed ? 'Mark unread' : 'Mark reviewed', async () => {
+  const review = button(t(isReviewed ? 'Mark unread' : 'Mark reviewed'), async () => {
     review.disabled = true;
-    review.textContent = 'Saving…';
+    review.textContent = t('Saving…');
     try {
       await mutate(endpoint('updates', item.id), 'PATCH', { status: isReviewed ? 'unreviewed' : 'reviewed' });
       toast(isReviewed ? 'Marked as needing review.' : 'Marked as seen. Legal effect remains unverified.');
       main.focus();
-    } catch (error) { review.disabled = false; review.textContent = isReviewed ? 'Mark unread' : 'Mark reviewed'; throw error; }
+    } catch (error) { review.disabled = false; review.textContent = t(isReviewed ? 'Mark unread' : 'Mark reviewed'); throw error; }
   }, 'small');
   const details = el('details', { className: 'update-details' }, [
-    el('summary', { text: 'Compare before / after text' }),
-    el('p', { className: 'settings-note', text: 'Raw page text, not a legal analysis. Missing text means no snapshot was supplied.' }),
+    el('summary', { text: t('Compare before / after text') }),
+    el('p', { className: 'settings-note', text: t('Raw page text, not a legal analysis. Missing text means no snapshot was supplied.') }),
     el('div', { className: 'diff-grid' }, [
-      el('div', { className: 'diff-block' }, [el('h3', { text: 'Before' }), el('pre', { text: item.before || 'No earlier text available.', tabindex: '0' })]),
-      el('div', { className: 'diff-block' }, [el('h3', { text: 'After' }), el('pre', { text: item.after || 'No later text available.', tabindex: '0' })]),
+      el('div', { className: 'diff-block' }, [el('h3', { text: t('Before') }), el('pre', { text: item.before || t('No earlier text available.'), tabindex: '0' })]),
+      el('div', { className: 'diff-block' }, [el('h3', { text: t('After') }), el('pre', { text: item.after || t('No later text available.'), tabindex: '0' })]),
     ]),
   ]);
-  return el('article', { className: 'update-item' }, [
+  return el('article', { className: 'update-item', 'data-record-id': item.id, tabindex: '-1' }, [
     el('div', { className: 'update-top' }, [el('div', { className: 'row-content' }, [
-      el('p', { className: 'update-type', text: 'Page change — legal effect unverified' }),
+      el('p', { className: 'update-type', text: t('Page change — legal effect unverified') }),
       el('h2', { className: 'row-title', text: item.title }),
-      el('div', { className: 'row-meta' }, [tag(isReviewed ? 'Seen by you' : 'Needs review', isReviewed ? '' : 'warning'), sampleTag(item), `${item.isDemo ? 'Fictional sample' : 'Detected'}: ${timeLabel(item.detectedAt)}`, 'Policy classification: unclassified']),
+      el('div', { className: 'row-meta' }, [tag(t(isReviewed ? 'Seen by you' : 'Needs review'), isReviewed ? '' : 'warning'), tag(t('Global · all people')), sampleTag(item), t(item.isDemo ? 'Fictional sample: {time}' : 'Detected: {time}', { time: timeLabel(item.detectedAt) }), t('Policy classification: unclassified')]),
     ]), review]),
-    item.isDemo ? el('p', { className: 'source-notes', text: 'SAMPLE DATA — fictional history, not evidence of a live government or campus change.' }) : null,
-    el('p', { className: 'update-summary', text: item.summary || 'No summary provided. Compare the raw page text and read the source.' }),
-    source ? externalLink(`Citation: ${source.title} ↗`, source.url, 'source-link') : el('p', { className: 'source-notes', text: 'Citation unavailable. Do not rely on this change without finding the official source.' }),
+    item.isDemo ? el('p', { className: 'source-notes', text: t('SAMPLE DATA — fictional history, not evidence of a live government or campus change.') }) : null,
+    el('p', { className: 'update-summary', text: item.summary || t('No summary provided. Compare the raw page text and read the source.') }),
+    source ? externalLink(t('Citation: {title} ↗', { title: source.title }), source.url, 'source-link') : el('p', { className: 'source-notes', text: t('Citation unavailable. Do not rely on this change without finding the official source.') }),
     details,
   ]);
 }
 
 function renderSources() {
-  const root = el('div', {}, pageHeader('Official sources', 'Federal and Berkeley-first guidance, with the original source always one click away.', syncButton()));
-  root.append(notice('Link verification checks a source link, not whether its policy is current or legally applicable. Read the page and confirm your circumstances with your DSO or J-1 sponsor.'));
+  const root = el('div', {}, pageHeader(t('Official sources'), t('Federal and Berkeley-first guidance, with the original source always one click away.'), syncButton()));
+  root.append(notice(t('Link verification checks a source link, not whether its policy is current or legally applicable. Read the page and confirm your circumstances with your DSO or J-1 sponsor.')));
   const warning = campusWarning();
   if (warning) root.append(warning);
-  if (selectedProfile()?.visaType === 'J-1') root.append(notice('J-1 planning follows the sponsor named on your DS-2019. UC Berkeley does not automatically sponsor or approve every J-1 visitor or student.'));
-  const visa = selectControl([['', 'Profile visa / shared'], ['F-1', 'F-1 / shared'], ['J-1', 'J-1 / shared'], ['all', 'All visa types']], state.sourceVisa);
-  const scope = selectControl([['relevant', 'Profile campus / shared'], ['all', 'All available campuses']], state.sourceScope);
-  const query = el('input', { type: 'search', placeholder: 'Agency, topic, or title', value: state.sourceQuery });
-  const list = el('section', { className: 'panel source-list', 'aria-label': 'Official source links' });
+  if (selectedProfile()?.visaType === 'J-1') root.append(notice(t('J-1 planning follows the sponsor named on your DS-2019. UC Berkeley does not automatically sponsor or approve every J-1 visitor or student.')));
+  const visa = selectControl([['', t('Profile visa / shared')], ['F-1', t('F-1 / shared')], ['J-1', t('J-1 / shared')], ['all', t('All visa types')]], state.sourceVisa);
+  const scope = selectControl([['relevant', t('Profile campus / shared')], ['all', t('All available campuses')]], state.sourceScope);
+  const query = el('input', { type: 'search', placeholder: t('Agency, topic, or title'), value: state.sourceQuery });
+  const list = el('section', { className: 'panel source-list', 'aria-label': t('Official source links') });
   const count = el('span', { className: 'muted small-text', 'aria-live': 'polite' });
   function updateList() {
     const people = scopedProfiles();
@@ -495,32 +872,33 @@ function renderSources() {
       const searchMatches = `${source.title} ${source.agency} ${(source.topics || []).join(' ')} ${source.campus || ''}`.toLocaleLowerCase().includes(needle);
       return visaMatches && campusMatches && searchMatches;
     });
-    count.textContent = `${rows.length} ${rows.length === 1 ? 'source' : 'sources'}`;
-    list.replaceChildren(...(rows.length ? rows.map(sourceRow) : [emptyState('No sources match these filters', 'Shared federal and UC system sources are included when applicable. Try all available campuses or clear your search.', [button('Reset filters', () => { state.sourceVisa = ''; state.sourceScope = 'relevant'; state.sourceQuery = ''; render(); }, 'small')], '≡')]));
+    count.textContent = t(rows.length === 1 ? '{count} source' : '{count} sources', { count: rows.length });
+    list.replaceChildren(...(rows.length ? rows.map(sourceRow) : [emptyState(t('No sources match these filters'), t('Shared federal and UC system sources are included when applicable. Try all available campuses or clear your search.'), [button(t('Reset filters'), () => { state.sourceVisa = ''; state.sourceScope = 'relevant'; state.sourceQuery = ''; render(); }, 'small')], '≡')]));
   }
   visa.addEventListener('change', () => { state.sourceVisa = visa.value; updateList(); });
   scope.addEventListener('change', () => { state.sourceScope = scope.value; updateList(); });
   query.addEventListener('input', () => { state.sourceQuery = query.value; updateList(); });
-  root.append(el('div', { className: 'toolbar' }, [el('div', { className: 'filters' }, [filterField('Visa type', visa), filterField('Campus scope', scope), filterField('Search sources', query)]), count]), list);
+  root.append(el('div', { className: 'toolbar' }, [el('div', { className: 'filters' }, [filterField(t('Visa type'), visa), filterField(t('Campus scope'), scope), filterField(t('Search sources'), query)]), count]), list);
   updateList();
   return root;
 }
 function sourceRow(source) {
   const monitoring = source.monitoring;
   const statusText = {
-    connected: 'Checked', ok: 'Checked', healthy: 'Checked', active: 'Monitoring', monitored: 'Monitoring',
-    error: 'Monitor error', not_configured: 'Not connected', pending: 'Awaiting check', never: 'Not checked',
-  }[monitoring?.status] || (monitoring?.status ? String(monitoring.status).replaceAll('_', ' ') : 'Not checked');
+    connected: t('Checked'), ok: t('Checked'), healthy: t('Checked'), active: t('Monitoring'), monitored: t('Monitoring'),
+    error: t('Monitor error'), not_configured: t('Not connected'), pending: t('Awaiting check'), never: t('Not checked'),
+  }[monitoring?.status] || (monitoring?.status ? String(monitoring.status) : t('Not checked'));
+  const authorityLabel = { system: t('UC system'), campus: t('Campus'), federal: t('Federal') }[source.authority] || source.authority;
   return el('article', { className: 'list-row' }, [
-    el('div', { className: 'source-authority', text: source.authority === 'system' ? 'UC system' : source.authority }),
+    el('div', { className: 'source-authority', text: authorityLabel }),
     el('div', { className: 'row-content' }, [
       el('h2', { className: 'row-title' }, externalLink(`${source.title} ↗`, source.url)),
-      el('div', { className: 'row-meta' }, [source.agency, source.campus || 'Shared guidance', source.visaTypes?.length ? source.visaTypes.join(' / ') : 'Shared visa guidance', tag(source.kind === 'register' ? 'Federal Register' : source.kind === 'news' ? 'News' : 'Guidance')]),
-      el('div', { className: 'row-meta' }, [tag(source.verificationStatus === 'verified' ? 'Link verified' : 'Link needs review', source.verificationStatus === 'verified' ? 'success' : 'warning'), `Link checked: ${source.verifiedAt ? timeLabel(source.verifiedAt) : 'Not recorded'}`]),
-      el('div', { className: 'row-meta' }, [tag(statusText, monitoring?.error || monitoring?.status === 'error' ? 'error' : ''), `Monitor last checked: ${timeLabel(monitoring?.lastCheckedAt)}`]),
-      monitoring?.error ? el('p', { className: 'source-notes overdue-text', text: monitoring.error }) : null,
-      source.notes ? el('p', { className: 'source-notes', text: source.notes }) : null,
-      source.topics?.length ? el('p', { className: 'source-notes', text: `Topics: ${source.topics.join(' · ')}` }) : null,
+      el('div', { className: 'row-meta' }, [source.agency, source.campus || t('Shared guidance'), source.visaTypes?.length ? source.visaTypes.join(' / ') : t('Shared visa guidance'), tag(source.kind === 'register' ? 'Federal Register' : t(source.kind === 'news' ? 'News' : 'Guidance'))]),
+      el('div', { className: 'row-meta' }, [tag(t(source.verificationStatus === 'verified' ? 'Link verified' : 'Link needs review'), source.verificationStatus === 'verified' ? 'success' : 'warning'), t('Link checked: {time}', { time: source.verifiedAt ? timeLabel(source.verifiedAt) : t('Not recorded') })]),
+      el('div', { className: 'row-meta' }, [tag(statusText, monitoring?.error || monitoring?.status === 'error' ? 'error' : ''), t('Monitor last checked: {time}', { time: timeLabel(monitoring?.lastCheckedAt) })]),
+      monitoring?.error ? el('p', { className: 'source-notes overdue-text', text: t('Monitor message: {message}', { message: monitoring.error }) }) : null,
+      source.notes ? el('p', { className: 'source-notes', text: t(source.notes) }) : null,
+      source.topics?.length ? el('p', { className: 'source-notes', text: t('Topics: {topics}', { topics: source.topics.join(' · ') }) }) : null,
       el('p', { className: 'source-url', text: source.url }),
     ]),
   ]);
@@ -530,19 +908,19 @@ function infoList(pairs) {
   return el('dl', { className: 'info-list' }, pairs.flatMap(([label, value]) => [el('dt', { text: label }), el('dd', { text: value })]));
 }
 function renderProfiles() {
-  const root = el('div', {}, pageHeader('People', 'A separate checklist for each person. Profile switching is not authentication.', button('+ Create profile', () => openProfileDialog(), 'primary')));
-  root.append(notice('Profiles are stored by this local service, not a university account. Use a first name or nickname. Do not enter passport, SEVIS, or other personal document identifiers. Anyone with access to this workspace can switch profiles.'));
+  const root = el('div', {}, pageHeader(t('People'), t('A separate checklist for each person. Profile switching is not authentication.'), state.data.profiles.length ? button(t('+ Create profile'), () => openProfileDialog(), 'primary') : null));
+  root.append(notice(t('Profiles are stored by this local service, not a university account. Use a first name or nickname. Do not enter passport, SEVIS, or other personal document identifiers. Anyone with access to this workspace can switch profiles.')));
   if (!state.data.profiles.length) { root.append(onboarding()); return root; }
   const people = scopedProfiles();
   root.append(el('div', { className: 'profile-grid' }, people.map((profile) => {
     const pending = state.data.deadlines.filter((item) => item.profileId === profile.id && item.status === 'pending').length;
     const body = el('div', { className: 'panel-body' }, [
       el('div', { className: 'profile-heading' }, [el('div', { className: 'profile-monogram', text: String(profile.name || '?').slice(0, 1).toLocaleUpperCase(), 'aria-hidden': 'true' }), el('div', { className: 'row-content' }, [el('h2', { text: profile.name }), el('div', { className: 'row-meta' }, [tag(profile.visaType), sampleTag(profile), profile.campus])])]),
-      infoList([['Pending tasks', String(pending)], ['Program end', dateLabel(profile.programEndDate)], ...(profile.visaType === 'F-1' ? [['EAD end', dateLabel(profile.eadEndDate)], ['DSO recommendation', dateLabel(profile.dsoRecommendationDate)]] : [['J-1 sponsor', profile.sponsor || 'Not entered — confirm your DS-2019 sponsor']])]),
+      infoList([[t('Pending tasks'), String(pending)], [t('Program end'), dateLabel(profile.programEndDate)], ...(profile.visaType === 'F-1' ? [[t('EAD end'), dateLabel(profile.eadEndDate)], [t('DSO recommendation'), dateLabel(profile.dsoRecommendationDate)]] : [[t('J-1 sponsor'), profile.sponsor || t('Not entered — confirm your DS-2019 sponsor')]])]),
     ]);
-    if (profile.visaType === 'J-1') body.append(el('p', { className: 'settings-note', text: 'Confirm requirements with this person’s DS-2019 sponsor. Berkeley is not automatically the sponsor.' }));
-    if (profile.campus !== 'UC Berkeley') body.append(el('p', { className: 'settings-note', text: 'Berkeley campus guidance only; add/confirm your campus requirements.' }));
-    return el('article', { className: 'panel', 'aria-label': `${profile.name} profile` }, [body, el('div', { className: 'profile-footer' }, [button('View tasks', () => { state.selected = profile.id; state.taskStatus = 'pending'; go('tasks'); }, 'quiet small'), actions(button('Edit', () => openProfileDialog(profile), 'small', { 'aria-label': `Edit profile: ${profile.name}` }), button('Delete', () => deleteProfile(profile), 'quiet small', { 'aria-label': `Delete profile: ${profile.name}` }))])]);
+    if (profile.visaType === 'J-1') body.append(el('p', { className: 'settings-note', text: t('Confirm requirements with this person’s DS-2019 sponsor. Berkeley is not automatically the sponsor.') }));
+    if (profile.campus !== 'UC Berkeley') body.append(el('p', { className: 'settings-note', text: t('Berkeley campus guidance only; add/confirm your campus requirements.') }));
+    return el('article', { className: 'panel', 'aria-label': t('{name} profile', { name: profile.name }) }, [body, el('div', { className: 'profile-footer' }, [button(t('View tasks'), () => { setSelectedProfile(profile.id); state.taskStatus = 'pending'; go('tasks'); }, 'quiet small'), actions(button(t('Edit'), () => openProfileDialog(profile), 'small', { 'aria-label': t('Edit profile: {name}', { name: profile.name }) }), button(t('Delete'), () => deleteProfile(profile), 'quiet small', { 'aria-label': t('Delete profile: {name}', { name: profile.name }) }))])]);
   })));
   return root;
 }
@@ -594,8 +972,8 @@ function openFormDialog(title, description, body, submitText, onSubmit) {
   dialogBusy = false;
   const error = formError();
   const form = el('form');
-  const cancel = button('Cancel', () => dialog.close());
-  const close = button('×', () => dialog.close(), 'quiet dialog-close', { 'aria-label': 'Close dialog' });
+  const cancel = button(t('Cancel'), () => dialog.close());
+  const close = button('×', () => dialog.close(), 'quiet dialog-close', { 'aria-label': t('Close dialog') });
   const submit = el('button', { type: 'submit', className: 'button primary', text: submitText });
   form.append(el('div', { className: 'dialog-heading' }, [el('div', {}, [el('h2', { id: 'dialog-title', text: title }), el('p', { text: description })]), close]), el('div', { className: 'dialog-body form-stack' }, [body, error]), el('div', { className: 'dialog-footer' }, [cancel, submit]));
   form.addEventListener('submit', async (event) => {
@@ -605,7 +983,7 @@ function openFormDialog(title, description, body, submitText, onSubmit) {
     // Read form values before disabling; custom submit handlers use element values.
     dialogBusy = true;
     lockForm(form, true);
-    submit.textContent = 'Saving…';
+    submit.textContent = t('Saving…');
     try {
       await onSubmit();
       dialogBusy = false;
@@ -619,17 +997,18 @@ function openFormDialog(title, description, body, submitText, onSubmit) {
   });
   dialog.replaceChildren(form);
   dialog.showModal();
+  syncDialogAccent();
 }
 function openProfileDialog(profile = null) {
-  const name = field('First name or nickname', 'text', { value: profile?.name, required: true, maxlength: 80, autocomplete: 'off', hint: 'A friendly label, not a legal name or document identifier.' });
-  const visa = selectField('Visa type', [['F-1', 'F-1'], ['J-1', 'J-1']], profile?.visaType || 'F-1', 'Set this explicitly; a name never determines immigration status.', true);
+  const name = field(t('First name or nickname'), 'text', { value: profile?.name, required: true, maxlength: 80, autocomplete: 'off', hint: t('A friendly label, not a legal name or document identifier.') });
+  const visa = selectField(t('Visa type'), [['F-1', 'F-1'], ['J-1', 'J-1']], profile?.visaType || 'F-1', t('Set this explicitly; a name never determines immigration status.'), true);
   const isCustom = profile?.campus && !campuses.includes(profile.campus);
-  const campus = selectField('Campus', [...campuses.map((value) => [value, value]), ['custom', 'Other / custom campus']], isCustom ? 'custom' : profile?.campus || 'UC Berkeley');
-  const custom = field('Custom campus', 'text', { value: isCustom ? profile.campus : '', maxlength: 120 });
-  const sponsor = field('J-1 sponsor', 'text', { value: profile?.sponsor, maxlength: 160, hint: 'Use the sponsor named on the DS-2019, including an external sponsor. Berkeley does not automatically approve every J-1.' });
-  const programEnd = field('Program end date (optional)', 'date', { value: profile?.programEndDate, hint: 'Enter only a date you have confirmed. This does not calculate a filing or departure deadline.' });
-  const eadEnd = field('EAD end date (if applicable)', 'date', { value: profile?.eadEndDate });
-  const recommendation = field('DSO recommendation date (if applicable)', 'date', { value: profile?.dsoRecommendationDate });
+  const campus = selectField(t('Campus'), [...campuses.map((value) => [value, value]), ['custom', t('Other / custom campus')]], isCustom ? 'custom' : profile?.campus || 'UC Berkeley');
+  const custom = field(t('Custom campus'), 'text', { value: isCustom ? profile.campus : '', maxlength: 120 });
+  const sponsor = field(t('J-1 sponsor'), 'text', { value: profile?.sponsor, maxlength: 160, hint: t('Use the sponsor named on the DS-2019, including an external sponsor. Berkeley does not automatically approve every J-1.') });
+  const programEnd = field(t('Program end date (optional)'), 'date', { value: profile?.programEndDate, hint: t('Enter only a date you have confirmed. This does not calculate a filing or departure deadline.') });
+  const eadEnd = field(t('EAD end date (if applicable)'), 'date', { value: profile?.eadEndDate });
+  const recommendation = field(t('DSO recommendation date (if applicable)'), 'date', { value: profile?.dsoRecommendationDate });
   const f1Dates = el('div', { className: 'field-grid' }, [eadEnd.wrapper, recommendation.wrapper]);
   function updateVisibility() {
     const j1 = visa.input.value === 'J-1';
@@ -645,8 +1024,8 @@ function openProfileDialog(profile = null) {
   visa.input.addEventListener('change', updateVisibility);
   campus.input.addEventListener('change', updateVisibility);
   updateVisibility();
-  const body = el('div', { className: 'form-stack' }, [name.wrapper, el('div', { className: 'field-grid' }, [visa.wrapper, campus.wrapper]), custom.wrapper, sponsor.wrapper, programEnd.wrapper, f1Dates, notice('No passport or SEVIS details. Profiles stay in this local workspace; switching people does not sign anyone in or out.')]);
-  openFormDialog(profile ? 'Edit profile' : 'Create a profile', 'A separate planning space, not a university or immigration account.', body, profile ? 'Save profile' : 'Create profile', async () => {
+  const body = el('div', { className: 'form-stack' }, [name.wrapper, el('div', { className: 'field-grid' }, [visa.wrapper, campus.wrapper]), custom.wrapper, sponsor.wrapper, programEnd.wrapper, f1Dates, notice(t('No passport or SEVIS details. Profiles stay in this local workspace; switching people does not sign anyone in or out.'))]);
+  openFormDialog(t(profile ? 'Edit profile' : 'Create a profile'), t('A separate planning space, not a university or immigration account.'), body, t(profile ? 'Save profile' : 'Create profile'), async () => {
     const payload = {
       name: name.input.value.trim(), visaType: visa.input.value,
       campus: campus.input.value === 'custom' ? custom.input.value.trim() : campus.input.value,
@@ -655,7 +1034,7 @@ function openProfileDialog(profile = null) {
       eadEndDate: visa.input.value === 'F-1' ? eadEnd.input.value || '' : '',
       dsoRecommendationDate: visa.input.value === 'F-1' ? recommendation.input.value || '' : '',
     };
-    if (!payload.name || !payload.campus) throw new Error('Please enter a nickname and campus.');
+    if (!payload.name || !payload.campus) throw uiError('Please enter a nickname and campus.');
     await mutate(profile ? endpoint('profiles', profile.id) : '/api/profiles', profile ? 'PATCH' : 'POST', payload);
     toast(profile ? 'Profile saved.' : 'Profile created. Add your first confirmed date when you’re ready.');
   });
@@ -665,25 +1044,25 @@ function openDeadlineDialog(item = null, template = null) {
   const eligible = template ? state.data.profiles.filter((profile) => profile.visaType === template.visaType) : state.data.profiles;
   if (!eligible.length) { toast('Create a profile with the matching visa type before using this checklist.'); return; }
   const initialProfile = item?.profileId || (eligible.some((profile) => profile.id === state.selected) ? state.selected : eligible.length === 1 ? eligible[0].id : '');
-  const person = selectField('Person', [['', 'Choose a profile'], ...eligible.map((profile) => [profile.id, `${profile.name} · ${profile.visaType}${profile.isDemo ? ' · SAMPLE DATA' : ''}`])], initialProfile, 'This task belongs to one person.', true);
-  const title = field('Task title', 'text', { value: item?.title || template?.title, required: true, maxlength: 200 });
-  const date = field('Confirmed due date', 'date', { value: item?.dueDate || '', required: true, hint: 'Choose your confirmed date. No date is inferred from this template or your visa type.' });
-  const kind = selectField('Task type', [['personal', 'Personal'], ['school', 'School'], ['federal', 'Federal']], item?.kind || template?.kind || 'personal', 'A category you select, not a determination of legal authority.');
-  const note = field('Notes (optional)', 'textarea', { value: item?.note || '', maxlength: 4000, hint: 'Avoid sensitive identifiers. Add the context or question you want to remember.' });
-  const source = selectField('Official source (optional)', [['', 'No source selected'], ...state.data.sources.map((record) => [record.id, record.title])], item?.sourceId || template?.sourceId || '');
-  const confirmed = checkField('I have confirmed this date and that this task applies to this person.', Boolean(item));
+  const person = selectField(t('Person'), [['', t('Choose a profile')], ...eligible.map((profile) => [profile.id, `${profile.name} · ${profile.visaType}${profile.isDemo ? ` · ${t('SAMPLE DATA')}` : ''}`])], initialProfile, t('This task belongs to one person.'), true);
+  const title = field(t('Task title'), 'text', { value: item?.title || template?.title, required: true, maxlength: 200 });
+  const date = field(t('Confirmed due date'), 'date', { value: item?.dueDate || '', required: true, hint: t('Choose your confirmed date. No date is inferred from this template or your visa type.') });
+  const kind = selectField(t('Task type'), [['personal', t('Personal')], ['school', t('School')], ['federal', t('Federal')]], item?.kind || template?.kind || 'personal', t('A category you select, not a determination of legal authority.'));
+  const note = field(t('Notes (optional)'), 'textarea', { value: item?.note || '', maxlength: 4000, hint: t('Avoid sensitive identifiers. Add the context or question you want to remember.') });
+  const source = selectField(t('Official source (optional)'), [['', t('No source selected')], ...state.data.sources.map((record) => [record.id, record.title])], item?.sourceId || template?.sourceId || '');
+  const confirmed = checkField(t('I have confirmed this date and that this task applies to this person.'), Boolean(item));
   confirmed.input.required = true;
   date.input.addEventListener('input', () => { confirmed.input.checked = false; });
   person.input.addEventListener('change', () => { confirmed.input.checked = false; });
   const body = el('div', { className: 'form-stack' }, [
-    template ? notice(`${template.description} This checklist requires your confirmation; no due date has been generated.`, 'warning') : null,
-    item?.isDemo ? notice('SAMPLE DATA — this is a fictional task. Editing it keeps it labeled as sample data.', 'warning') : null,
+    template ? notice(t('{description} This checklist requires your confirmation; no due date has been generated.', { description: t(template.description) }), 'warning') : null,
+    item?.isDemo ? notice(t('SAMPLE DATA — this is a fictional task. Editing it keeps it labeled as sample data.'), 'warning') : null,
     person.wrapper, title.wrapper, el('div', { className: 'field-grid' }, [date.wrapper, kind.wrapper]), note.wrapper, source.wrapper, confirmed.wrapper,
-    notice('Dates are user-confirmed planning entries, not automatic legal determinations. Confirm with your DSO or J-1 sponsor.'),
+    notice(t('Dates are user-confirmed planning entries, not automatic legal determinations. Confirm with your DSO or J-1 sponsor.')),
   ]);
-  openFormDialog(item ? 'Edit task' : template ? 'Add checklist task' : 'Add a task', 'Keep one confirmed next step close at hand.', body, item ? 'Save task' : 'Add task', async () => {
-    if (!title.input.value.trim()) throw new Error('Please enter a task title.');
-    if (!isDate(date.input.value)) throw new Error('Please enter a valid confirmed due date.');
+  openFormDialog(t(item ? 'Edit task' : template ? 'Add checklist task' : 'Add a task'), t('Keep one confirmed next step close at hand.'), body, t(item ? 'Save task' : 'Add task'), async () => {
+    if (!title.input.value.trim()) throw uiError('Please enter a task title.');
+    if (!isDate(date.input.value)) throw uiError('Please enter a valid confirmed due date.');
     await mutate(item ? endpoint('deadlines', item.id) : '/api/deadlines', item ? 'PATCH' : 'POST', {
       profileId: person.input.value, title: title.input.value.trim(), dueDate: date.input.value,
       kind: kind.input.value, note: note.input.value.trim(), sourceId: source.input.value || null,
@@ -691,24 +1070,25 @@ function openDeadlineDialog(item = null, template = null) {
     toast(item ? 'Task saved.' : 'Task added. Set external reminders in your calendar if needed.');
   });
 }
-function confirmDelete(title, description, action, submitLabel = 'Delete') {
-  openFormDialog(title, 'This action cannot be undone.', el('p', { text: description }), submitLabel, action);
+function confirmDelete(title, description, action, submitLabel = t('Delete')) {
+  openFormDialog(title, t('This action cannot be undone.'), el('p', { text: description }), submitLabel, action);
   const submit = dialog.querySelector('[type="submit"]');
   submit.className = 'button danger';
   dialog.querySelector('.dialog-footer button').focus();
 }
 function deleteDeadline(item) {
-  confirmDelete('Delete this task?', `Remove “${item.title}” from ${profileName(item.profileId)}’s checklist?`, async () => {
+  confirmDelete(t('Delete this task?'), t('Remove “{title}” from {name}’s checklist?', { title: item.title, name: profileName(item.profileId) }), async () => {
     await mutate(endpoint('deadlines', item.id), 'DELETE');
     toast('Task deleted.');
   });
 }
 function deleteProfile(profile) {
   const taskCount = state.data.deadlines.filter((item) => item.profileId === profile.id).length;
-  confirmDelete('Delete this profile?', `Remove ${profile.name} and their ${taskCount} associated ${taskCount === 1 ? 'task' : 'tasks'}? Other profiles are not removed.`, async () => {
+  const documentCount = (state.data.documents || []).filter((item) => item.profileId === profile.id).length;
+  confirmDelete(t('Delete this profile?'), t('Remove {name}, their tasks ({tasks}), and document metadata ({documents})? Other profiles are not removed.', { name: profile.name, tasks: taskCount, documents: documentCount }), async () => {
     await mutate(endpoint('profiles', profile.id), 'DELETE');
     toast('Profile deleted.');
-  }, 'Delete profile');
+  }, t('Delete profile'));
 }
 
 function validMonitorUrl(value) {
@@ -718,23 +1098,37 @@ function validMonitorUrl(value) {
     return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/';
   } catch { return false; }
 }
+function languagePanel() {
+  const select = selectControl(SUPPORTED_LOCALES.map(({ code, label }) => [code, label]), language);
+  select.id = 'interface-language';
+  select.disabled = state.settingsSaving;
+  select.setAttribute('aria-describedby', 'language-scope language-persistence language-disclaimer');
+  select.addEventListener('change', () => switchLanguage(select.value));
+  return panel(t('Language'), '', el('div', { className: 'panel-body form-stack' }, [
+    el('div', { className: 'form-field' }, [el('label', { for: select.id, text: t('Interface language') }), select]),
+    el('p', { id: 'language-scope', className: 'settings-note', text: t('Choose the language used in this browser. Your saved profiles, dates, notes, and official source text are not translated.') }),
+    el('p', { id: 'language-persistence', className: 'settings-note', role: 'status', text: t(languageStorageAvailable ? 'Your language preference is saved only in this browser on this device, not in your local service or profiles.' : 'Language preference could not be saved in this browser. Your choice applies until this page is reloaded.') }),
+    el('p', { id: 'language-disclaimer', className: 'settings-note', text: t('Translations cover app-authored interface text only, are not official translations, and are not legal advice. Official source content remains in its original English; confirm meaning and applicability with your DSO or actual J-1 sponsor.') }),
+  ]));
+}
 function renderSettings() {
-  const root = el('div', {}, pageHeader('Settings', 'Connect your local monitor. Keep your planning data on your terms.'));
+  const root = el('div', {}, pageHeader(t('Settings'), t('Connect your local monitor. Keep your planning data on your terms.')));
   const settings = state.data.settings;
   const draft = state.settingsDraft;
-  const url = field('Local monitor URL', 'url', { value: draft?.monitorUrl ?? (settings.monitorUrl || 'http://127.0.0.1:5000'), required: true, spellcheck: 'false', hint: 'Localhost only: localhost, 127.0.0.1, or [::1]. The changedetection.io service must run separately.' });
-  const key = field('Monitor API key', 'password', { value: draft?.apiKey ?? '', autocomplete: 'new-password', hint: settings.apiKeyConfigured ? 'A key is configured. Leave blank to preserve it; the stored key is never sent to this page.' : 'No key configured. Find your API key in the separately running monitor’s settings.' });
-  const clearKey = checkField('Clear the stored API key', draft?.clearApiKey ?? false, 'Explicitly remove it when saving. Otherwise, a blank field preserves the key.');
+  const url = field(t('Local monitor URL'), 'url', { value: draft?.monitorUrl ?? (settings.monitorUrl || 'http://127.0.0.1:5000'), required: true, spellcheck: 'false', hint: t('Localhost only: localhost, 127.0.0.1, or [::1]. The changedetection.io service must run separately.') });
+  const key = field(t('Monitor API key'), 'password', { value: draft?.apiKey ?? '', autocomplete: 'new-password', hint: t(settings.apiKeyConfigured ? 'A key is configured. Leave blank to preserve it; the stored key is never sent to this page.' : 'No key configured. Find your API key in the separately running monitor’s settings.') });
+  const clearKey = checkField(t('Clear the stored API key'), draft?.clearApiKey ?? false, t('Explicitly remove it when saving. Otherwise, a blank field preserves the key.'));
   key.input.disabled = clearKey.input.checked;
   clearKey.input.addEventListener('change', () => {
     key.input.disabled = clearKey.input.checked;
     if (clearKey.input.checked) key.input.value = '';
   });
-  const autoSync = checkField('Enable automatic checks by the service', draft?.autoSync ?? Boolean(settings.autoSync), 'Requires the local companion and monitor to stay running. This does not enable browser notifications or guarantee delivery.');
-  const interval = field('Check interval (minutes)', 'number', { value: draft?.intervalMinutes ?? settings.intervalMinutes ?? 60, required: true, min: 1, max: 10080, step: 1, hint: 'The service validates the supported interval. Manual checks are always available.' });
+  const autoSync = checkField(t('Enable automatic checks by the service'), draft?.autoSync ?? Boolean(settings.autoSync), t('Requires the local companion and monitor to stay running. This does not enable browser notifications or guarantee delivery.'));
+  const interval = field(t('Check interval (minutes)'), 'number', { value: draft?.intervalMinutes ?? settings.intervalMinutes ?? 60, required: true, min: 1, max: 10080, step: 1, hint: t('The service validates the supported interval. Manual checks are always available.') });
   const error = formError();
-  const save = el('button', { type: 'submit', className: 'button primary', text: 'Save connection settings' });
-  const form = el('form', { className: 'panel-body form-stack', 'aria-label': 'Monitor connection settings' }, [url.wrapper, key.wrapper, clearKey.wrapper, autoSync.wrapper, interval.wrapper, error, actions(save)]);
+  if (state.settingsError) { error.textContent = formErrorMessage(state.settingsError); error.hidden = false; }
+  const save = el('button', { type: 'submit', className: 'button primary', text: t('Save connection settings') });
+  const form = el('form', { className: 'panel-body form-stack', 'data-connection-form': 'true', 'aria-label': t('Monitor connection settings') }, [url.wrapper, key.wrapper, clearKey.wrapper, autoSync.wrapper, interval.wrapper, error, actions(save)]);
   const retainDraft = () => {
     // Only the user's current, unsaved input is retained in memory; never a retrieved stored key.
     state.settingsDraft = { monitorUrl: url.input.value, apiKey: key.input.value, clearApiKey: clearKey.input.checked, autoSync: autoSync.input.checked, intervalMinutes: interval.input.value };
@@ -743,16 +1137,21 @@ function renderSettings() {
   form.addEventListener('change', retainDraft);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return;
+    if (state.settingsSaving || !form.reportValidity()) return;
     error.hidden = true;
+    state.settingsError = null;
     if (!validMonitorUrl(url.input.value.trim())) {
-      showFormError(error, 'Use an http localhost URL, for example http://127.0.0.1:5000. Remote hosts, credentials, query strings, fragments, and subpaths are not allowed.');
+      state.settingsError = uiError('Use an http localhost URL, for example http://127.0.0.1:5000. Remote hosts, credentials, query strings, fragments, and subpaths are not allowed.');
+      showFormError(error, state.settingsError);
       url.input.focus();
       return;
     }
     const payload = { monitorUrl: url.input.value.trim(), apiKey: key.input.value, autoSync: autoSync.input.checked, intervalMinutes: Number(interval.input.value), clearApiKey: clearKey.input.checked };
+    state.settingsSaving = true;
+    const languageSelect = $('#interface-language');
+    if (languageSelect) languageSelect.disabled = true;
     lockForm(form, true);
-    save.textContent = 'Saving…';
+    save.textContent = t('Saving…');
     try {
       await mutate('/api/settings', 'POST', payload, () => {
         state.settingsDraft = null;
@@ -761,20 +1160,28 @@ function renderSettings() {
       toast('Settings saved. Use Check sources to test the actual connection.');
     } catch (failure) {
       lockForm(form, false);
-      save.textContent = 'Save connection settings';
+      save.textContent = t('Save connection settings');
+      state.settingsError = failure;
       showFormError(error, failure);
+    } finally {
+      state.settingsSaving = false;
+      const currentLanguageSelect = $('#interface-language');
+      if (currentLanguageSelect) currentLanguageSelect.disabled = false;
+      const currentForm = main.querySelector('[data-connection-form]');
+      if (currentForm?.getAttribute('aria-busy') === 'true') lockForm(currentForm, false);
     }
   });
-  const localInfo = panel('Local, not a login', '', el('div', { className: 'panel-body' }, [
-    el('p', { className: 'muted', text: 'Profiles and task notes are stored by your local companion service. Profile switching does not authenticate a person or protect their records from others who can open this workspace.' }),
-    el('p', { className: 'muted small-text', text: 'Do not store passport numbers, SEVIS IDs, or sensitive documents here. Calendar exports contain task information; share them thoughtfully.' }),
+  if (state.settingsSaving) lockForm(form, true);
+  const localInfo = panel(t('Local, not a login'), '', el('div', { className: 'panel-body' }, [
+    el('p', { className: 'muted', text: t('Profiles and task notes are stored by your local companion service. Profile switching does not authenticate a person or protect their records from others who can open this workspace.') }),
+    el('p', { className: 'muted small-text', text: t('Do not store passport numbers, SEVIS IDs, or sensitive documents here. Calendar exports contain task information; share them thoughtfully.') }),
   ]));
-  const demoPanel = panel('Explore without starting over', 'Optional, conspicuously fictional examples.', el('div', { className: 'panel-body' }, [
-    el('p', { className: 'muted', text: 'Try two fictional F-1 / J-1 profiles and sample page history. No samples are created until you choose to try them. Removing samples leaves real profiles and real entries intact.' }),
-    actions(button(state.demoBusy ? 'Working…' : 'Try demo', tryDemo, 'small', { disabled: state.demoBusy }), button('Remove sample data', clearDemo, 'quiet small', { disabled: state.demoBusy || !['profiles', 'deadlines', 'updates'].some((name) => state.data[name].some((item) => item.isDemo)) })),
+  const demoPanel = panel(t('Explore without starting over'), t('Optional, conspicuously fictional examples.'), el('div', { className: 'panel-body' }, [
+    el('p', { className: 'muted', text: t('Try fictional F-1 / J-1 profiles, tasks, document metadata, and page history for a presentation. No samples are created until you choose to try them. Removing samples leaves real entries intact.') }),
+    actions(button(t(state.demoBusy ? 'Working…' : 'Try demo'), tryDemo, 'small', { disabled: state.demoBusy }), button(t('Remove sample data'), clearDemo, 'quiet small', { disabled: state.demoBusy || !hasSampleData() })),
   ]));
-  root.append(notice('Saving a connector is not the same as connecting. Start the separate monitor service, save its local URL and API key, then choose Check sources. No Docker or monitoring service is started by this page.'));
-  root.append(el('div', { className: 'settings-grid' }, [el('div', { className: 'stack' }, [panel('Monitor connection', 'Keys stay write-only. A blank key preserves the stored one.', form), demoPanel]), el('div', { className: 'stack' }, [monitorPanel(), localInfo])]));
+  root.append(notice(t('Saving a connector is not the same as connecting. Start the separate monitor service, save its local URL and API key, then choose Check sources. No Docker or monitoring service is started by this page.')));
+  root.append(el('div', { className: 'settings-grid' }, [el('div', { className: 'stack' }, [languagePanel(), panel(t('Monitor connection'), t('Keys stay write-only. A blank key preserves the stored one.'), form), demoPanel]), el('div', { className: 'stack' }, [monitorPanel(), localInfo])]));
   return root;
 }
 async function tryDemo() {
@@ -786,33 +1193,39 @@ async function tryDemo() {
 }
 function clearDemo() {
   if (state.demoBusy) return;
-  confirmDelete('Remove sample data?', 'Only sample rows will be removed. Real profiles, real tasks, and real updates are kept.', async () => {
+  confirmDelete(t('Remove sample data?'), t('Only sample rows will be removed. Real profiles, tasks, document metadata, and page changes are kept.'), async () => {
     state.demoBusy = true;
     $('#clear-demo').disabled = true;
     try { await mutate('/api/demo/clear', 'POST', {}); toast('Sample rows removed. Your real entries were kept.'); }
     finally { state.demoBusy = false; render(); }
-  }, 'Remove samples');
+  }, t('Remove samples'));
 }
 
 $('#profile-select').addEventListener('change', (event) => {
-  state.selected = event.target.value;
+  setSelectedProfile(event.target.value);
   state.sourceVisa = '';
   state.sourceScope = 'relevant';
   render();
-  announce(`Viewing ${selectedProfile()?.name || 'all people'}. Profile switching is not authentication.`);
+  announce(selectedProfile() ? 'Viewing {name}. Profile switching is not authentication.' : 'Viewing all people. Profile switching is not authentication.', { name: selectedProfile()?.name });
 });
 $('#clear-demo').addEventListener('click', clearDemo);
+$('.skip-link').addEventListener('click', (event) => {
+  event.preventDefault();
+  main.focus();
+});
 window.addEventListener('hashchange', () => {
   state.route = routeFromHash();
+  if (state.recordTarget?.route !== state.route) state.recordTarget = null;
   render();
-  main.focus();
   window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!focusRecordTarget()) main.focus();
 });
 dialog.addEventListener('cancel', (event) => {
   // Do not imply cancellation of an in-flight server mutation.
   if (dialogBusy) { event.preventDefault(); announce('Saving. The dialog will close when the request finishes.'); }
 });
 dialog.addEventListener('close', () => {
+  main.querySelectorAll('[data-dialog-primary]').forEach((node) => { node.classList.add('primary'); delete node.dataset.dialogPrimary; });
   if (lastDialogOpener?.isConnected) lastDialogOpener.focus();
   else main.focus();
 });
