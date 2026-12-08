@@ -575,18 +575,29 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
 .opening-overlay .scene-bg {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(90deg, #fff5e0d9, #fff5e064 46%, transparent 74%), url("./berkeley-campus-sketch.jpg");
-  background-position: center, center 44%;
-  background-size: cover;
-  animation: opening-campus-drift 4.9s ease-out both;
+  background: url("./berkeley-campus-sketch.jpg") center 44% / cover;
+  /* Keep the entrance at the end of the path as the zoom's focal point. */
+  transform-origin: 43% 72%;
 }
-@keyframes opening-campus-drift {
-  from { transform: scale(1.04); }
-  to { transform: scale(1); }
+.opening-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #fff5e0d9, #fff5e064 46%, transparent 74%);
+  pointer-events: none;
+}
+.opening-overlay.is-walking .scene-bg {
+  animation: opening-campus-walk 4.9s cubic-bezier(.52, .13, .79, .53) both;
+}
+@keyframes opening-campus-walk {
+  from { transform: scale(1); }
+  to { transform: scale(1.62); }
 }
 
 .opening-overlay .greeting {
   position: relative;
+  z-index: 2;
   max-width: min(100%, 38rem);
   animation: greeting-in 0.8s var(--ease-out) 0.55s both;
 }
@@ -608,26 +619,37 @@ dialog::-webkit-scrollbar-thumb:hover, .diff-block pre::-webkit-scrollbar-thumb:
 }
 
 .opening-overlay.fade-out {
-  animation: overlay-fade-out 0.6s var(--ease-in) forwards;
+  animation: overlay-fade-out 0.6s ease-in-out forwards;
   pointer-events: none;
 }
 @keyframes overlay-fade-out {
   from { opacity: 1; }
   to { opacity: 0; visibility: hidden; }
 }
+.opening-overlay.fade-out .greeting {
+  animation: opening-greeting-out 0.3s ease-out forwards;
+}
+@keyframes opening-greeting-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 
 @media (max-width: 600px) {
   .opening-overlay { align-items: flex-start; }
   .opening-overlay .scene-bg {
-    background-image: linear-gradient(180deg, #fff5e0eb 5%, #fff5e030 65%, transparent), url("./berkeley-campus-sketch.jpg");
-    background-position: center, 68% center;
+    background-position: 41% center;
+    transform-origin: 48% 72%;
+  }
+  .opening-overlay::before {
+    background: linear-gradient(180deg, #fff5e0eb 5%, #fff5e030 65%, transparent);
   }
   .opening-overlay .greeting { margin-top: 18vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opening-overlay .scene-bg,
-  .opening-overlay .greeting { animation: none; }
+  .opening-overlay.is-walking .scene-bg,
+  .opening-overlay .greeting,
+  .opening-overlay.fade-out .greeting { animation: none; }
   .opening-overlay.fade-out { animation-duration: 0.15s; }
 }
 

@@ -2452,6 +2452,7 @@ dialog.addEventListener('close', () => {
 
   // Update greeting when data arrives, then dismiss after a hold period.
   updateGreeting();
+  if (!prefersReducedMotion) overlay.classList.add('is-walking');
   const holdMs = prefersReducedMotion ? 800 : 4300;
   setTimeout(dismissOverlay, holdMs);
 
