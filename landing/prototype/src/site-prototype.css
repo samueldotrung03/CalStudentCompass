@@ -1,0 +1,10 @@
+/* Bar shown only on the website prototype. */
+.site-prototype-bar {
+  position: sticky; top: 0; z-index: 1000;
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between;
+  padding: 8px 16px; background: #2A2420; color: #F3EFE9;
+  font: 13px/1.4 "Geist", system-ui, sans-serif;
+}
+.site-prototype-bar a { color: inherit; font-weight: 600; text-decoration: none; }
+.site-prototype-bar a:hover, .site-prototype-bar a:focus-visible { text-decoration: underline; }
+.site-prototype-bar span { opacity: 0.8; }

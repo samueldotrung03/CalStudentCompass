@@ -303,6 +303,7 @@ export default function StudentCompassLanding() {
           <a className="desktop-link" href="#compass-benefits">Planner</a>
           <a className="desktop-link" href="#how-compass">Student demo</a>
           <a className="desktop-link" href="#compass-setup">Setup</a>
+          <a className="desktop-link" href="app/">Open the app</a>
           <a className="repo-link" href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">GitHub <Arrow diagonal /></a>
         </nav>
       </header>
@@ -317,6 +318,7 @@ export default function StudentCompassLanding() {
             <p className="intro-copy">From a trip home to an internship, keep official updates and your next steps in one place.</p>
             <div className="hero-actions">
               <a className="primary" href="#story-title">Follow the story <span aria-hidden="true">↓</span></a>
+              <a className="text-link" href="app/">Open the app prototype</a>
               <a className="text-link" href={projectRepositoryUrl} target="_blank" rel="noopener noreferrer">View project on GitHub</a>
             </div>
           </div>

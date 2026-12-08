@@ -28,7 +28,7 @@ cd CalStudentCompass
 npm --prefix companion start
 ```
 
-Open [the local companion](http://127.0.0.1:4173/). Try the sample profiles before entering your own information. To build the website separately, run `npm --prefix landing/site ci` and `npm --prefix landing/site run build`. Serve `landing/site/dist` with a static file server. The [original Qoder Canvas preview](landing/student-compass-landing.canvas.tsx) is also available.
+Open [the local companion](http://127.0.0.1:4173/). Try the sample profiles before entering your own information. To build the website separately, run `npm --prefix landing/site ci` and `npm --prefix landing/site run build`. Serve `landing/site/dist` with a static file server. The build also adds a click-through copy of the app at `/app/`, read from saved sample data ([landing/prototype](landing/prototype)). The [original Qoder Canvas preview](landing/student-compass-landing.canvas.tsx) is also available.
 
 To launch the Electron app from the repository root:
 
