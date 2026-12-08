@@ -2,7 +2,7 @@
 
 Cal Student Compass is a local-first tool for international students who want to see what changed, find the official source, and keep track of what they need to check with an adviser. The prototype starts with UC Berkeley and supports separate F-1 and J-1 sample profiles for topics such as CPT, OPT, and Academic Training.
 
-- **[Explore the landing page source](landing/student-compass-landing.canvas.tsx)** for the interactive walkthrough. Open it in Qoder Canvas to try the worked email example.
+- **[Open the live landing page](https://cal-student-compass.samueldo.chatgpt.site/)** for the student scenario, prototype gallery, and desktop setup. Its source is in [landing/site](landing/site).
 - **[Run the companion](#run-the-companion)** to try fictional student profiles, document records, follow-up tasks, and calendar export.
 - **[Connect the optional page monitor](#connect-the-page-monitor)** to check configured public sources and review observed text changes.
 
@@ -28,7 +28,7 @@ cd CalStudentCompass
 npm --prefix companion start
 ```
 
-Open [the local companion](http://127.0.0.1:4173/). Try the sample profiles before entering your own information. The companion and the Qoder landing preview have separate entry points.
+Open [the local companion](http://127.0.0.1:4173/). Try the sample profiles before entering your own information. To build the website separately, run `npm --prefix landing/site ci` and `npm --prefix landing/site run build`. Serve `landing/site/dist` with a static file server. The [original Qoder Canvas preview](landing/student-compass-landing.canvas.tsx) is also available.
 
 To launch the Electron app from the repository root:
 
