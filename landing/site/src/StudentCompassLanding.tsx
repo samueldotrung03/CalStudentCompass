@@ -116,16 +116,19 @@ function ScreenshotDeck({ screens, selected, onSelect }: {
   }}>
     <div className="screen-stage">
       <GlassEffect />
-      {screens.map((screen, index) => {
-        const distance = (index - selected + screens.length) % screens.length;
-        const slot = distance > screens.length / 2 ? distance - screens.length : distance;
-        const screenshot = <img src={`./compass-${screen.image}.jpg`} loading="lazy" alt={`Compass app · ${screen.title}`} draggable={false} />;
-        return <figure className="screen-card" data-slot={slot} key={screen.image}>
-          {slot === 0
-            ? <a href={`./compass-${screen.image}.jpg`} target="_blank" rel="noopener noreferrer" aria-label={`Open full ${screen.title} screenshot`}>{screenshot}</a>
-            : <button type="button" aria-label={`Bring ${screen.title} forward`} tabIndex={-1} disabled={slot > 1} onClick={() => onSelect(index)}>{screenshot}</button>}
-        </figure>;
-      })}
+      <div className="screen-stack">
+        {screens.map((screen, index) => {
+          const distance = (index - selected + screens.length) % screens.length;
+          const slot = distance > screens.length / 2 ? distance - screens.length : distance;
+          const imageUrl = `./compass-${screen.image}.jpg`;
+          return <figure className="screen-card" data-slot={slot} key={screen.image}>
+            <img src={imageUrl} loading="lazy" alt="" draggable={false} />
+            {slot === 0
+              ? <a className="screen-card-action" href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open full ${screen.title} screenshot`} />
+              : <button className="screen-card-action" type="button" aria-label={`Bring ${screen.title} forward`} tabIndex={-1} hidden={slot > 1} onClick={() => onSelect(index)} />}
+          </figure>;
+        })}
+      </div>
     </div>
     <div className="screen-caption" aria-live="polite" aria-atomic="true">
       <strong>{current.title}</strong>
@@ -246,17 +249,16 @@ function MacTravelReminder() {
 function SurveyStory() {
   return <section className="scroll-story" id="student-story" data-presentation-part aria-labelledby="story-title">
     {surveyStory.map((beat, index) => <div className="story-frame" id={`story-card-${index + 1}`} data-story-card key={beat.value}>
-      <header className="story-intro">
-        {index === 0
-          ? <h2 className="section-title" id="story-title">One student’s story</h2>
-          : <p className="eyebrow">One student’s story</p>}
-        {index === 0 && <p>A winter trip to China. An internship on the horizon.</p>}
-      </header>
       <article className="story-beat">
+        <header className="story-intro">
+          {index === 0
+            ? <h2 className="section-title" id="story-title">One student’s story</h2>
+            : <p className="eyebrow">One student’s story</p>}
+          <span className="story-card-count" aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</span>
+        </header>
         <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
         <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
       </article>
-      <p className="story-card-count" aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</p>
     </div>)}
   </section>;
 }
