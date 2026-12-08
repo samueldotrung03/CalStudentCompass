@@ -4,7 +4,9 @@
 
 Built around a simple question: **“What changed, does it affect me, and what do I need to do next?”** Explain the answer in **simple, friendly English, Chinese (中文), or Vietnamese (Tiếng Việt)**—not another wall of legal language. Starting with **UC Berkeley**, with a roadmap to support students across the **University of California**.
 
-> **Status: planning and foundation selection.** The upstream monitoring foundation has been cloned separately. The student dashboard, deadline engine, source integrations, and assistant described below are **proposed**, not implemented or validated. This repository currently documents the design; it is not a working immigration-advice product.
+> **Status:** This repository includes the local companion, an Electron desktop shell, and the Changedetection.io monitoring foundation. The design below describes the broader roadmap for policy monitoring, deadline planning, and language support.
+
+To run the web companion with Node.js 24 or later, use `npm --prefix companion start` and open [the local companion](http://127.0.0.1:4173). To run the desktop app, use `npm --prefix companion/desktop ci` followed by `npm --prefix companion/desktop start`.
 
 ## Contents
 

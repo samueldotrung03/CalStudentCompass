@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An independent, local planning workspace for F-1 and J-1 students and friends. Berkeley-first, with room for your own campus requirements.">
+  <title>Cal Student Compass</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="opening-overlay" class="opening-overlay" aria-hidden="true">
+    <div class="scene-bg"></div>
+    <div class="scene-layer scene-layer--sky"></div>
+    <svg class="scene-svg" viewBox="0 0 1440 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+      <defs>
+        <!-- Sky gradient: golden hour warmth -->
+        <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5BA3D9" stop-opacity="0.9"/>
+          <stop offset="35%" stop-color="#87CEEB" stop-opacity="0.7"/>
+          <stop offset="65%" stop-color="#F5D78E" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#F0C060" stop-opacity="0.3"/>
+        </linearGradient>
+        <!-- Tower stone: warm limestone with light -->
+        <linearGradient id="tower-grad" x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0%" stop-color="#E8D8B8" stop-opacity="0.95"/>
+          <stop offset="50%" stop-color="#D4C4A0" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#B8A880" stop-opacity="0.85"/>
+        </linearGradient>
+        <linearGradient id="tower-shadow" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#C8B890" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#A89870" stop-opacity="0.8"/>
+        </linearGradient>
+        <!-- Trees: vivid Berkeley greens -->
+        <linearGradient id="tree-grad-bright" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5A9E3E" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#3D7A28" stop-opacity="0.7"/>
+        </linearGradient>
+        <linearGradient id="tree-grad-mid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4E8C35" stop-opacity="0.85"/>
+          <stop offset="100%" stop-color="#356B22" stop-opacity="0.65"/>
+        </linearGradient>
+        <linearGradient id="tree-grad-dark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3A7028" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#2A5518" stop-opacity="0.6"/>
+        </linearGradient>
+        <!-- Ground: warm sunlit grass -->
+        <linearGradient id="ground-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7AB556" stop-opacity="0.7"/>
+          <stop offset="100%" stop-color="#5A9040" stop-opacity="0.8"/>
+        </linearGradient>
+        <linearGradient id="ground-fore" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6BA84A" stop-opacity="0.85"/>
+          <stop offset="100%" stop-color="#4D8530" stop-opacity="0.9"/>
+        </linearGradient>
+        <!-- Building warm stone -->
+        <linearGradient id="building-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#E0D0B0" stop-opacity="0.7"/>
+          <stop offset="100%" stop-color="#C8B890" stop-opacity="0.5"/>
+        </linearGradient>
+        <!-- Sunlight glow -->
+        <radialGradient id="sun-glow" cx="75%" cy="15%" r="40%">
+          <stop offset="0%" stop-color="#FFF4D0" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#FFF4D0" stop-opacity="0"/>
+        </radialGradient>
+        <!-- Path/walkway -->
+        <linearGradient id="path-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#D4C098" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#C0A878" stop-opacity="0.5"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Sky fill -->
+      <rect x="0" y="0" width="1440" height="500" fill="url(#sky-grad)" opacity="0.4"/>
+      <!-- Sunlight glow upper right -->
+      <rect x="0" y="0" width="1440" height="500" fill="url(#sun-glow)" opacity="0.5"/>
+
+      <!-- Distant hills / Berkeley hills -->
+      <path d="M0 310 Q120 260 280 285 Q420 240 580 270 Q720 230 880 260 Q1020 235 1160 255 Q1300 240 1440 270 L1440 500 L0 500Z" fill="#8CB870" opacity="0.35"/>
+      <path d="M0 330 Q180 290 360 310 Q540 275 720 300 Q900 270 1080 290 Q1260 275 1440 300 L1440 500 L0 500Z" fill="#7AA858" opacity="0.4"/>
+
+      <!-- Distant tree line on hills -->
+      <ellipse cx="200" cy="300" rx="40" ry="30" fill="#5A8E3A" opacity="0.35"/>
+      <ellipse cx="260" cy="295" rx="35" ry="28" fill="#4D7E30" opacity="0.3"/>
+      <ellipse cx="1100" cy="280" rx="45" ry="32" fill="#5A8E3A" opacity="0.3"/>
+      <ellipse cx="1170" cy="285" rx="38" ry="26" fill="#4D7E30" opacity="0.28"/>
+
+      <!-- Left campus trees cluster (large, vivid) -->
+      <ellipse cx="140" cy="330" rx="70" ry="95" fill="url(#tree-grad-dark)" opacity="0.7"/>
+      <ellipse cx="200" cy="320" rx="85" ry="110" fill="url(#tree-grad-mid)" opacity="0.75"/>
+      <ellipse cx="100" cy="345" rx="55" ry="75" fill="url(#tree-grad-bright)" opacity="0.65"/>
+      <ellipse cx="260" cy="340" rx="60" ry="80" fill="url(#tree-grad-bright)" opacity="0.6"/>
+      <!-- Tree trunks -->
+      <rect x="135" y="380" width="8" height="40" rx="2" fill="#6B5030" opacity="0.5"/>
+      <rect x="195" y="370" width="10" height="50" rx="2" fill="#6B5030" opacity="0.45"/>
+
+      <!-- Left building (Doe Library / Bacchetti area) -->
+      <rect x="360" y="300" width="130" height="120" rx="3" fill="url(#building-grad)" opacity="0.6"/>
+      <rect x="365" y="295" width="120" height="10" rx="1" fill="#D8C8A0" opacity="0.5"/>
+      <!-- Columns -->
+      <rect x="375" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <rect x="395" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <rect x="415" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <rect x="435" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <rect x="455" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <rect x="475" y="310" width="6" height="80" rx="1" fill="#C8B890" opacity="0.4"/>
+      <!-- Pediment -->
+      <polygon points="360,300 425,265 490,300" fill="#D8C8A0" opacity="0.5"/>
+      <!-- Windows -->
+      <rect x="378" y="340" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.3"/>
+      <rect x="408" y="340" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.3"/>
+      <rect x="438" y="340" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.3"/>
+      <rect x="468" y="340" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.3"/>
+
+      <!-- Mid-left trees -->
+      <ellipse cx="520" cy="340" rx="50" ry="70" fill="url(#tree-grad-mid)" opacity="0.6"/>
+      <ellipse cx="570" cy="350" rx="40" ry="55" fill="url(#tree-grad-bright)" opacity="0.55"/>
+
+      <!-- Sather Tower (Campanile) - center, detailed -->
+      <!-- Tower base -->
+      <rect x="688" y="380" width="44" height="30" rx="2" fill="url(#tower-shadow)" opacity="0.8"/>
+      <!-- Main shaft -->
+      <rect x="694" y="140" width="32" height="240" rx="2" fill="url(#tower-grad)" opacity="0.9"/>
+      <!-- Shadow side -->
+      <rect x="720" y="140" width="6" height="240" fill="#B8A070" opacity="0.3"/>
+      <!-- Clock section -->
+      <rect x="690" y="125" width="40" height="22" rx="2" fill="url(#tower-grad)" opacity="0.88"/>
+      <!-- Clock face -->
+      <circle cx="710" cy="136" r="7" fill="#F0E8D0" opacity="0.7" stroke="#A89060" stroke-width="1"/>
+      <line x1="710" y1="136" x2="710" y2="131" stroke="#6B5030" stroke-width="0.8" opacity="0.6"/>
+      <line x1="710" y1="136" x2="714" y2="136" stroke="#6B5030" stroke-width="0.8" opacity="0.6"/>
+      <!-- Arched observation deck -->
+      <rect x="692" y="108" width="36" height="20" rx="2" fill="url(#tower-grad)" opacity="0.85"/>
+      <rect x="697" y="110" width="8" height="14" rx="4" fill="#8BA8C0" opacity="0.35"/>
+      <rect x="708" y="110" width="8" height="14" rx="4" fill="#8BA8C0" opacity="0.35"/>
+      <rect x="719" y="110" width="8" height="14" rx="4" fill="#8BA8C0" opacity="0.35"/>
+      <!-- Upper narrowing section -->
+      <rect x="698" y="82" width="24" height="30" rx="1" fill="url(#tower-grad)" opacity="0.82"/>
+      <!-- Roof/pyramid cap -->
+      <polygon points="710,52 696,82 724,82" fill="#C8B890" opacity="0.8"/>
+      <!-- Finial -->
+      <line x1="710" y1="45" x2="710" y2="52" stroke="#A89060" stroke-width="1.5" opacity="0.7"/>
+      <!-- Tower windows along shaft -->
+      <rect x="703" y="165" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.3"/>
+      <rect x="703" y="205" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="703" y="245" width="14" height="20" rx="7" fill="#8BA8C0" opacity="0.22"/>
+      <rect x="703" y="285" width="14" height="18" rx="7" fill="#8BA8C0" opacity="0.2"/>
+      <rect x="703" y="325" width="14" height="18" rx="7" fill="#8BA8C0" opacity="0.18"/>
+      <!-- Horizontal bands -->
+      <line x1="694" y1="195" x2="726" y2="195" stroke="#B8A070" stroke-width="1" opacity="0.3"/>
+      <line x1="694" y1="275" x2="726" y2="275" stroke="#B8A070" stroke-width="1" opacity="0.3"/>
+      <line x1="694" y1="355" x2="726" y2="355" stroke="#B8A070" stroke-width="1" opacity="0.3"/>
+
+      <!-- Right of tower: Sather Gate suggestion -->
+      <rect x="760" y="340" width="60" height="80" rx="2" fill="url(#building-grad)" opacity="0.5"/>
+      <rect x="770" y="335" width="40" height="8" rx="1" fill="#D8C8A0" opacity="0.45"/>
+      <!-- Gate arch -->
+      <path d="M775 380 Q790 360 805 380" fill="none" stroke="#B8A070" stroke-width="2" opacity="0.4"/>
+      <rect x="775" y="380" width="30" height="40" rx="1" fill="#A09070" opacity="0.25"/>
+
+      <!-- Right buildings (Etcheverry / Dwinelle area) -->
+      <rect x="880" y="310" width="110" height="110" rx="3" fill="url(#building-grad)" opacity="0.55"/>
+      <rect x="885" y="305" width="100" height="8" rx="1" fill="#D8C8A0" opacity="0.45"/>
+      <!-- Windows grid -->
+      <rect x="892" y="325" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="910" y="325" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="928" y="325" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="946" y="325" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="964" y="325" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.25"/>
+      <rect x="892" y="350" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.2"/>
+      <rect x="910" y="350" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.2"/>
+      <rect x="928" y="350" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.2"/>
+      <rect x="946" y="350" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.2"/>
+      <rect x="964" y="350" width="10" height="14" rx="1" fill="#8BA8C0" opacity="0.2"/>
+
+      <rect x="1010" y="330" width="80" height="90" rx="3" fill="url(#building-grad)" opacity="0.45"/>
+      <rect x="1015" y="325" width="70" height="8" rx="1" fill="#D8C8A0" opacity="0.4"/>
+
+      <!-- Right campus trees -->
+      <ellipse cx="1150" cy="330" rx="65" ry="85" fill="url(#tree-grad-mid)" opacity="0.65"/>
+      <ellipse cx="1220" cy="345" rx="55" ry="70" fill="url(#tree-grad-bright)" opacity="0.6"/>
+      <ellipse cx="1290" cy="355" rx="50" ry="60" fill="url(#tree-grad-dark)" opacity="0.55"/>
+      <rect x="1145" y="370" width="8" height="40" rx="2" fill="#6B5030" opacity="0.4"/>
+      <rect x="1215" y="375" width="7" height="35" rx="2" fill="#6B5030" opacity="0.35"/>
+
+      <!-- Far right trees -->
+      <ellipse cx="1370" cy="360" rx="60" ry="65" fill="url(#tree-grad-mid)" opacity="0.5"/>
+      <ellipse cx="1420" cy="370" rx="45" ry="50" fill="url(#tree-grad-dark)" opacity="0.45"/>
+
+      <!-- Central walkway/path -->
+      <path d="M660 420 Q710 400 760 420 L780 500 L640 500Z" fill="url(#path-grad)" opacity="0.5"/>
+
+      <!-- Middle ground lawn -->
+      <path d="M0 400 Q240 375 480 390 Q720 370 960 385 Q1200 375 1440 395 L1440 500 L0 500Z" fill="url(#ground-grad)" opacity="0.65"/>
+
+      <!-- Foreground lawn (brighter, closer) -->
+      <path d="M0 440 Q360 420 720 435 Q1080 418 1440 438 L1440 500 L0 500Z" fill="url(#ground-fore)" opacity="0.75"/>
+
+      <!-- Foreground trees (close, large, vivid) -->
+      <ellipse cx="50" cy="410" rx="65" ry="55" fill="url(#tree-grad-bright)" opacity="0.75"/>
+      <ellipse cx="-10" cy="420" rx="50" ry="45" fill="url(#tree-grad-mid)" opacity="0.65"/>
+      <ellipse cx="1400" cy="420" rx="60" ry="50" fill="url(#tree-grad-bright)" opacity="0.7"/>
+      <ellipse cx="1450" cy="430" rx="45" ry="40" fill="url(#tree-grad-mid)" opacity="0.6"/>
+
+      <!-- Small foreground details: flower suggestions -->
+      <circle cx="300" cy="455" r="3" fill="#E8A040" opacity="0.4"/>
+      <circle cx="320" cy="460" r="2.5" fill="#E8A040" opacity="0.35"/>
+      <circle cx="340" cy="452" r="2" fill="#D4903A" opacity="0.3"/>
+      <circle cx="1050" cy="450" r="3" fill="#C87030" opacity="0.35"/>
+      <circle cx="1070" cy="458" r="2.5" fill="#E8A040" opacity="0.3"/>
+    </svg>
+    <div class="vignette"></div>
+    <div class="greeting">
+      <p class="greeting-text" id="greeting-text"></p>
+      <p class="greeting-sub">Cal Student Compass</p>
+    </div>
+  </div>
+  <a class="skip-link" href="#main">Skip to workspace</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="#overview" aria-label="Cal Student Compass overview">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>Cal Student<br><strong>Compass</strong></span>
+      </a>
+      <p class="sidebar-caption">YOUR LOCAL WORKSPACE</p>
+      <nav class="navigation" aria-label="Main">
+        <a href="#overview" data-route="overview"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11"/></svg><span class="nav-label">Overview</span></a>
+        <a href="#tasks" data-route="tasks"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 6 2 2 3-4M11 6h10M3 13h4M11 13h10M3 20h4M11 20h10"/></svg><span class="nav-label">Tasks</span><span class="nav-count" id="task-count"></span></a>
+        <a href="#documents" data-route="documents"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5"/></svg><span class="nav-label">Documents</span></a>
+        <a href="#advisor" data-route="advisor"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5"/></svg><span class="nav-label">Advisor</span></a>
+        <a href="#updates" data-route="updates"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM4 14h5l2 3h2l2-3h5M12 7v5m-3-3 3 3 3-3"/></svg><span class="nav-label">Change inbox</span><span class="nav-count" id="update-count"></span></a>
+        <a href="#sources" data-route="sources"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg><span class="nav-label">Official sources</span></a>
+        <a href="#profiles" data-route="profiles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></svg><span class="nav-label">People</span></a>
+        <a href="#settings" data-route="settings"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg><span class="nav-label">Settings</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-label"><span class="status-dot" aria-hidden="true"></span>Local planning, shared care</div>
+        <p>Independent of UC Berkeley and the University of California.</p>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="workspace-label"><span class="identity-rule" aria-hidden="true"></span>STUDENT PLANNING <span class="muted">/ Berkeley-first</span></div>
+        <div class="profile-switcher">
+          <label for="profile-select">Viewing</label>
+          <select id="profile-select" disabled><option value="">All people</option></select>
+        </div>
+      </header>
+      <div id="global-error" class="global-error" role="alert" hidden></div>
+      <main id="main" tabindex="-1" aria-busy="true">
+        <div class="loading-state" role="status"><span class="spinner" aria-hidden="true"></span>Loading your workspace…</div>
+      </main>
+      <footer class="app-footer">
+        <p>Independent planning tool, not legal advice. Confirm with your DSO or J-1 sponsor.</p>
+        <p>Reminders appear in this app only while your device and service run. Export a calendar to set up external reminders.</p>
+      </footer>
+    </div>
+  </div>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="form-dialog" aria-labelledby="dialog-title"></dialog>
+  <noscript><p class="noscript">JavaScript is required for this local planning workspace. Enable it to load your profiles and tasks.</p></noscript>
+</body>
+</html>

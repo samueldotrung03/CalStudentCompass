@@ -1,0 +1,101 @@
+[
+  {
+    "id": "f1-cpt-school-request-planning",
+    "title": "Confirm the Berkeley CPT school-request date",
+    "visaType": "F-1",
+    "kind": "school",
+    "description": "Ask the Berkeley DSO and academic adviser to confirm the appropriate CPT request-submission date using current Berkeley guidance and your proposed training plans. Enter only the date they confirm. This is a manual planning reminder, not an eligibility assessment or a calculated deadline.",
+    "sourceId": "berkeley-f1-cpt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-cpt-authorization-review",
+    "title": "Schedule a CPT authorization-document check",
+    "visaType": "F-1",
+    "kind": "school",
+    "description": "Obtain a review date from the Berkeley DSO to check your specific CPT authorization documents and the training dates shown on them against your proposed plans. Enter the DSO-confirmed review date manually and ask the DSO about discrepancies. This reminder does not declare that you may begin or continue employment.",
+    "sourceId": "berkeley-f1-cpt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-opt-dso-recommendation-planning",
+    "title": "Confirm the OPT DSO recommendation planning date",
+    "visaType": "F-1",
+    "kind": "school",
+    "description": "Obtain the OPT school-request and recommendation planning dates from the Berkeley DSO using current Berkeley guidance and your individual academic completion information. Manually select the adviser-confirmed date for this reminder. A school recommendation reminder is not a USCIS approval or a filing submission.",
+    "sourceId": "berkeley-f1-opt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-opt-federal-filing-planning",
+    "title": "Confirm an OPT filing-planning date",
+    "visaType": "F-1",
+    "kind": "federal",
+    "description": "Ask your DSO to help confirm the filing dates relevant to your case from the current USCIS OPT page and your recommendation documents. Obtain a confirmed filing-planning date before manually setting this reminder. Do not derive a date from an assumed calendar offset; this reminder neither submits an application nor determines eligibility.",
+    "sourceId": "uscis-f1-opt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-ead-expiration-review",
+    "title": "Review the EAD expiration date and next-step planning",
+    "visaType": "F-1",
+    "kind": "personal",
+    "description": "Obtain the expiration date from your own EAD and ask the Berkeley DSO to confirm a personal review date for discussing next steps using current official guidance. Enter that adviser-confirmed review date manually. Do not assume renewal, extension availability or continued employment from the reminder or the card date alone.",
+    "sourceId": "berkeley-f1-opt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-stem-opt-extension-planning",
+    "title": "Confirm a STEM OPT extension-planning date",
+    "visaType": "F-1",
+    "kind": "federal",
+    "description": "Obtain a DSO-confirmed planning date for reviewing whether a STEM OPT extension application is relevant to your circumstances, using your own EAD and the current USCIS STEM OPT source. Manually record the confirmed date and separately confirm any school or federal filing dates. This reminder does not promise renewal, extension eligibility or permission to work while an application is pending.",
+    "sourceId": "uscis-f1-stem-opt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-stem-opt-reporting-check-in",
+    "title": "Confirm the next STEM OPT reporting check-in date",
+    "visaType": "F-1",
+    "kind": "federal",
+    "description": "Ask your DSO to provide the next applicable STEM OPT validation or reporting date and confirm the submission process using current DHS guidance and your individual record. Enter only that confirmed date manually. Ask about reporting dates for any personal or employment changes rather than treating this reminder as a complete reporting schedule.",
+    "sourceId": "dhs-study-in-states-stem-opt-reporting",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "f1-stem-opt-training-evaluation-review",
+    "title": "Confirm a STEM OPT training-evaluation date",
+    "visaType": "F-1",
+    "kind": "school",
+    "description": "Obtain the applicable training-plan evaluation date from the Berkeley DSO using current Berkeley STEM OPT guidance and your training record. Confirm any employer coordination and submission steps, then enter the confirmed date manually. Do not calculate a recurring interval or assume the same evaluation date applies after a training change.",
+    "sourceId": "berkeley-f1-stem-opt",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "j1-academic-training-sponsor-request",
+    "title": "Confirm the J-1 sponsor's Academic Training request date",
+    "visaType": "J-1",
+    "kind": "school",
+    "description": "For the J-1 college/university student category, obtain the Academic Training request date from the actual program sponsor identified on your exchange documents. Use Berkeley procedures only if Berkeley is your sponsor. Enter the sponsor-confirmed date manually; this is sponsor authorization planning, not an F-1 DSO recommendation, OPT filing or authorization to work.",
+    "sourceId": "berkeley-j1-academic-training",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "j1-academic-training-authorization-end-review",
+    "title": "Confirm an Academic Training authorization-end review date",
+    "visaType": "J-1",
+    "kind": "personal",
+    "description": "Ask your actual J-1 college/university student program sponsor to confirm the training authorization end date in your individual documents and provide a date to review next steps. Enter that sponsor-confirmed review date manually. Do not infer permission to continue training, an extension or a departure date from this reminder; sponsor review is distinct from the F-1 OPT process.",
+    "sourceId": "berkeley-j1-academic-training",
+    "requiresConfirmation": true
+  },
+  {
+    "id": "j1-academic-training-reporting-review",
+    "title": "Confirm an Academic Training reporting or evaluation date",
+    "visaType": "J-1",
+    "kind": "school",
+    "description": "Obtain the relevant reporting or final-evaluation date and submission instructions from your actual J-1 college/university student program sponsor. Berkeley-sponsored students should confirm against current Berkeley Academic Training guidance; other sponsors may use different procedures. Manually enter the sponsor-confirmed date and ask about changes or early completion, without applying F-1 OPT reporting schedules.",
+    "sourceId": "berkeley-j1-academic-training",
+    "requiresConfirmation": true
+  }
+]
