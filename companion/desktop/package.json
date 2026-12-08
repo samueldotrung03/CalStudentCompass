@@ -1,0 +1,22 @@
+{
+  "name": "calstudent-compass-desktop",
+  "productName": "Cal Student Compass",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Electron shell for the Cal Student Compass companion service.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test url-policy.test.cjs",
+    "smoke": "node smoke.mjs",
+    "package": "node package.mjs",
+    "smoke:packaged": "node smoke.mjs --packaged"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
