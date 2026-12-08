@@ -2,6 +2,7 @@
 // Adds the app prototype to the landing site at /app/ (landing/site/dist/app).
 // Run by `npm run build` in landing/site after the landing page is built.
 // Refresh the saved data with `npm run snapshot` here when your local data changes.
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,12 @@ mkdirSync(APP_OUT, { recursive: true });
 // App prototype: the real app files, with root paths made relative so /app/ works
 //    on Firebase Hosting and on GitHub Pages project sites.
 cpSync(APP_SRC, APP_OUT, { recursive: true });
+// Reload these together so a published splash never mixes old and new assets.
+const startupHash = createHash('sha256');
+for (const file of ['styles.css', 'app.js', 'locales.mjs']) {
+  startupHash.update(readFileSync(join(APP_SRC, file)));
+}
+const startupVersion = startupHash.digest('hex').slice(0, 12);
 const rewrite = (file, pairs) => {
   let text = readFileSync(file, 'utf8');
   for (const [from, to] of pairs) {
@@ -32,11 +39,11 @@ const rewrite = (file, pairs) => {
   writeFileSync(file, text);
 };
 rewrite(join(APP_OUT, 'index.html'), [
-  ['href="/styles.css"', 'href="./styles.css"'],
-  ['<script type="module" src="/app.js"></script>', '<link rel="stylesheet" href="./site-prototype.css">\n  <script type="module" src="./static-api.js"></script>\n  <script type="module" src="./app.js"></script>'],
+  ['href="/styles.css"', `href="./styles.css?v=${startupVersion}"`],
+  ['<script type="module" src="/app.js"></script>', `<link rel="stylesheet" href="./site-prototype.css">\n  <script type="module" src="./static-api.js"></script>\n  <script type="module" src="./app.js?v=${startupVersion}"></script>`],
 ]);
 rewrite(join(APP_OUT, 'app.js'), [
-  ["from '/locales.mjs'", "from './locales.mjs'"],
+  ["from '/locales.mjs'", `from './locales.mjs?v=${startupVersion}'`],
   ["from '/provider-icons.mjs'", "from './provider-icons.mjs'"],
   // Prototype only: open on the CPT Summer 2027 sample profile.
   ["  selected: '',", "  selected: 'demo-profile-cpt',"],
