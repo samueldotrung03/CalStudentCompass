@@ -55,10 +55,10 @@ const projectRepositoryUrl = "https://github.com/samueldotrung03/CalStudentCompa
 const surveyUrl = "https://stopaapihate.org/wp-content/uploads/2025/12/25-SAH-IntlStudents-DataBrief-F-2-1.pdf";
 
 const surveyStory = [
-  { value: "90%", label: "At least moderately fearful about visa status", heading: "A trip home can raise a dozen questions.", story: "Our sample student wants to visit their parents in China over winter break. Before they leave, they want to know which documents to check." },
-  { value: "81%", label: "Reported negative physical or mental health impacts", heading: "Uncertainty follows students into the semester.", story: "The same student is planning a June internship. Compass puts travel preparation and work authorization into separate steps they can review with Berkeley." },
-  { value: "87", label: "International students surveyed", heading: "Start with one student's plan.", story: "The survey heard from 87 students. In our prototype, one student can follow official updates, add their own dates, and keep the next question handy." },
-  { value: "36", label: "U.S. colleges represented", heading: "Start at Berkeley, with the right source.", story: "The survey covered 36 colleges. Compass starts with Berkeley’s travel and CPT guidance, so a student knows where to confirm each step." },
+  { value: "90%", image: "winter-travel", alt: "Illustration of a student with a suitcase watching the runway from an airport gate at dusk.", label: "At least moderately fearful about visa status", heading: "A trip home can raise a dozen questions.", story: "Our sample student wants to visit their parents in China over winter break. Before they leave, they want to know which documents to check." },
+  { value: "81%", image: "semester", alt: "Illustration of a student studying beside a rain-streaked library window.", label: "Reported negative physical or mental health impacts", heading: "Uncertainty follows students into the semester.", story: "The same student is planning a June internship. Compass puts travel preparation and work authorization into separate steps they can review with Berkeley." },
+  { value: "87", image: "student-plan", alt: "Illustration of hands marking a paper planner next to a folder and colored notes.", label: "International students surveyed", heading: "Start with one student's plan.", story: "The survey heard from 87 students. In our prototype, one student can follow official updates, add their own dates, and keep the next question handy." },
+  { value: "36", image: "berkeley-advising", alt: "Illustration of a student and an adviser walking together on a sunny Berkeley campus path.", label: "U.S. colleges represented", heading: "Start at Berkeley, with the right source.", story: "The survey covered 36 colleges. Compass starts with Berkeley’s travel and CPT guidance, so a student knows where to confirm each step." },
 ] as const;
 
 const scenario = {
@@ -250,13 +250,16 @@ function SurveyStory() {
   return <section className="scroll-story" id="student-story" data-presentation-part aria-labelledby="story-title">
     {surveyStory.map((beat, index) => <div className="story-frame" id={`story-card-${index + 1}`} data-story-card key={beat.value}>
       <article className="story-beat">
-        <header className="story-intro">
-          {index === 0
-            ? <h2 className="section-title" id="story-title">One student’s story</h2>
-            : <p className="eyebrow">One student’s story</p>}
-          <span className="story-card-count" aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</span>
-        </header>
-        <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
+        <div className="story-visual">
+          <img className="story-picture" src={`./story-${beat.image}.jpg`} alt={beat.alt} loading={index === 0 ? "eager" : "lazy"} decoding="async" />
+          <header className="story-intro">
+            {index === 0
+              ? <h2 className="section-title" id="story-title">One student’s story</h2>
+              : <p className="eyebrow">One student’s story</p>}
+            <span className="story-card-count" aria-label={`Card ${index + 1} of ${surveyStory.length}`}>{index + 1} / {surveyStory.length}</span>
+          </header>
+          <div className="story-stat"><strong>{beat.value}</strong><span>{beat.label}</span></div>
+        </div>
         <div className="story-copy"><h3>{beat.heading}</h3><p>{beat.story}</p></div>
       </article>
     </div>)}
